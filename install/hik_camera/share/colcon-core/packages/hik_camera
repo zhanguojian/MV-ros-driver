@@ -1,1 +1,1 @@
-cv_bridge:image_transport:opencv:rclcpp:sensor_msgs:std_msgs
+camera_info_manager:cv_bridge:image_transport:opencv:rclcpp:sensor_msgs:std_msgs

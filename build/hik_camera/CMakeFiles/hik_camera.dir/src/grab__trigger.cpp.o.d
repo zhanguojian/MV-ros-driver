@@ -707,6 +707,13 @@ CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o: \
  /opt/ros/humble/include/image_transport/image_transport/loader_fwds.hpp \
  /opt/ros/humble/include/image_transport/image_transport/subscriber.hpp \
  /opt/ros/humble/include/image_transport/image_transport/transport_hints.hpp \
+ /opt/ros/humble/include/camera_info_manager/camera_info_manager/camera_info_manager.hpp \
+ /opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/set_camera_info.hpp \
+ /opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__struct.hpp \
+ /opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__builder.hpp \
+ /opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__traits.hpp \
+ /opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__type_support.hpp \
+ /opt/ros/humble/include/camera_info_manager/camera_info_manager/visibility_control.h \
  /opt/ros/humble/include/std_msgs/std_msgs/msg/header.hpp \
  /opt/ros/humble/include/std_msgs/std_msgs/msg/detail/header__builder.hpp \
  /opt/ros/humble/include/std_msgs/std_msgs/msg/detail/header__type_support.hpp \

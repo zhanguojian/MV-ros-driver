@@ -15,6 +15,7 @@ find_package(image_transport REQUIRED) # 新增
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(camera_info_manager REQUIRED)
 
 # 2. 设置海康 SDK 库路径
 if(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "aarch64")
@@ -33,6 +34,7 @@ include_directories(
 
 # 4. 创建可执行文件
 add_executable(hik_camera src/grab__trigger.cpp)
+# add_executable(mvs_test src/test.cpp)
 
 # 5. 添加 ROS 2 依赖
 ament_target_dependencies(hik_camera 
@@ -41,7 +43,16 @@ ament_target_dependencies(hik_camera
     image_transport # 新增
     sensor_msgs 
     std_msgs
+    camera_info_manager
 )
+# ament_target_dependencies(mvs_test
+#     rclcpp
+#     cv_bridge
+#     image_transport
+#     sensor_msgs
+#     std_msgs
+#     camera_info_manager
+# )
 
 # 6. 链接海康 SDK 动态库
 # 显式链接 MvCameraControl 库
@@ -49,6 +60,11 @@ target_link_libraries(hik_camera
     ${MVS_LIB_DIR}/libMvCameraControl.so
     ${OpenCV_LIBS}
 )
+# target_link_libraries(mvs_test
+#     ${MVS_LIB_DIR}/libMvCameraControl.so
+#     ${OpenCV_LIBS}
+# )
+
 
 # 7. 安装设置
 install(TARGETS
@@ -59,5 +75,11 @@ install(TARGETS
 install(DIRECTORY config launch
   DESTINATION share/${PROJECT_NAME}
 )
+
+# install(TARGETS
+#   mvs_test
+#   DESTINATION lib/${PROJECT_NAME}
+# )
+
 
 ament_package()

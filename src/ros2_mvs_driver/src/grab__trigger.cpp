@@ -3,6 +3,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <cv_bridge/cv_bridge.h>
 #include <image_transport/image_transport.hpp>
+#include <camera_info_manager/camera_info_manager.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <std_msgs/msg/header.hpp>
 #include <opencv2/opencv.hpp>
@@ -37,6 +38,9 @@ private:
     std::string config_path_;
     void *handle_ = nullptr;
     image_transport::Publisher pub_;
+    rclcpp::Publisher<sensor_msgs::msg::CameraInfo>::SharedPtr camera_info_pub;
+    std::unique_ptr<camera_info_manager::CameraInfoManager> camera_info_manager_;
+    sensor_msgs::msg::CameraInfo camera_info_msg;
     std::thread capture_thread_;
     bool exit_flag_ = false;
     float image_scale_ = 1.0;
@@ -55,9 +59,9 @@ bool GrabTrigger::init() {
         RCLCPP_ERROR(this->get_logger(), "Failed to open config file: %s", config_path_.c_str());
         return false;
     }
-
-    fs["pub_topic"] >> trigger_enable_; // This is wrong, let's fix the assignment
+   
     
+    std::string TopicName;
     std::string pub_topic;
     fs["TopicName"] >> pub_topic;
     fs["trigger_enable"] >> trigger_enable_;
@@ -66,6 +70,20 @@ bool GrabTrigger::init() {
     fs["serial_number"] >> serial_number;
     int pixel_format_idx;
     fs["pixelformat"] >> pixel_format_idx;
+    
+    std::string camera_info_url = this->declare_parameter("camera_info_url", "package://hik_camera/config/config.yaml");
+    camera_info_manager_ = std::make_unique<camera_info_manager::CameraInfoManager>(this, "hik_camera");
+    if (camera_info_manager_->validateURL(camera_info_url)) {
+        camera_info_manager_->loadCameraInfo(camera_info_url);
+        camera_info_msg = camera_info_manager_->getCameraInfo();
+    } else {
+        RCLCPP_WARN(this->get_logger(), "Invalid camera info URL: %s", camera_info_url.c_str());
+    }
+
+    std::string camera_info_topic = pub_topic + "/camera_info";
+                             
+    camera_info_pub = this->create_publisher<sensor_msgs::msg::CameraInfo>(camera_info_topic, 10);
+    RCLCPP_INFO(this->get_logger(), "Created camera info publisher: %s", camera_info_topic.c_str());
 
     image_transport::ImageTransport it(shared_from_this());
     pub_ = it.advertise(pub_topic, 10);
@@ -263,9 +281,11 @@ void GrabTrigger::WorkerThread() {
                     cv::resize(img, img, cv::Size(), image_scale_, image_scale_);
                 }
                 auto msg = cv_bridge::CvImage(std_msgs::msg::Header(), "bgr8", img).toImageMsg();
+                camera_info_msg.header = msg->header;           
                 msg->header.stamp = stamp;
                 msg->header.frame_id = "camera_link";
                 pub_.publish(*msg);
+                camera_info_pub->publish(camera_info_msg);
             }
         } else if ((unsigned int)nRet != MV_E_NODATA && (unsigned int)nRet != MV_E_GC_TIMEOUT) {
              RCLCPP_DEBUG(this->get_logger(), "GetOneFrameTimeout failed: nRet [0x%x]", nRet);

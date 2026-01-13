@@ -1,4 +1,6 @@
 /home/zgj/mvs_ros_driver/install/hik_camera/lib/hik_camera/hik_camera
+/home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/config/camera_params.yaml
+/home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/config/config.yaml
 /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/config/config_path.yaml
 /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/launch/hik_camera.launch.py
 /home/zgj/mvs_ros_driver/install/hik_camera/share/ament_index/resource_index/package_run_dependencies/hik_camera

@@ -774,6 +774,13 @@ CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o: /home/zgj/mvs_ros_driver/src/
   /opt/ros/humble/include/image_transport/image_transport/loader_fwds.hpp \
   /opt/ros/humble/include/image_transport/image_transport/subscriber.hpp \
   /opt/ros/humble/include/image_transport/image_transport/transport_hints.hpp \
+  /opt/ros/humble/include/camera_info_manager/camera_info_manager/camera_info_manager.hpp \
+  /opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/set_camera_info.hpp \
+  /opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__struct.hpp \
+  /opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__builder.hpp \
+  /opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__traits.hpp \
+  /opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__type_support.hpp \
+  /opt/ros/humble/include/camera_info_manager/camera_info_manager/visibility_control.h \
   /opt/ros/humble/include/std_msgs/std_msgs/msg/header.hpp \
   /opt/ros/humble/include/std_msgs/std_msgs/msg/detail/header__builder.hpp \
   /opt/ros/humble/include/std_msgs/std_msgs/msg/detail/header__type_support.hpp \
@@ -963,6 +970,14 @@ CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o: /home/zgj/mvs_ros_driver/src/
 /opt/ros/humble/include/std_msgs/std_msgs/msg/detail/header__type_support.hpp:
 
 /opt/ros/humble/include/std_msgs/std_msgs/msg/detail/header__builder.hpp:
+
+/opt/ros/humble/include/camera_info_manager/camera_info_manager/visibility_control.h:
+
+/opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__type_support.hpp:
+
+/opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/set_camera_info.hpp:
+
+/opt/ros/humble/include/camera_info_manager/camera_info_manager/camera_info_manager.hpp:
 
 /opt/ros/humble/include/image_transport/image_transport/transport_hints.hpp:
 
@@ -1688,6 +1703,8 @@ CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o: /home/zgj/mvs_ros_driver/src/
 
 /usr/include/x86_64-linux-gnu/bits/floatn-common.h:
 
+/opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__struct.hpp:
+
 /usr/include/c++/11/ext/concurrence.h:
 
 /home/zgj/mvs_ros_driver/src/ros2_mvs_driver/src/grab__trigger.cpp:
@@ -2248,6 +2265,8 @@ CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o: /home/zgj/mvs_ros_driver/src/
 
 /usr/lib/gcc/x86_64-linux-gnu/11/include/stdalign.h:
 
+/opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__traits.hpp:
+
 /opt/ros/humble/include/rcl/rcl/wait.h:
 
 /opt/ros/humble/include/rcl/rcl/client.h:
@@ -2429,6 +2448,8 @@ CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o: /home/zgj/mvs_ros_driver/src/
 /usr/include/x86_64-linux-gnu/c++/11/bits/time_members.h:
 
 /usr/include/opencv4/opencv2/flann/composite_index.h:
+
+/opt/ros/humble/include/sensor_msgs/sensor_msgs/srv/detail/set_camera_info__builder.hpp:
 
 /usr/include/c++/11/bits/basic_ios.h:
 

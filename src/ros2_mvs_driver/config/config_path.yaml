@@ -9,7 +9,7 @@ TopicName: "/hik_camera/image"
 TriggerEnable: 0 # 0 stands for Off, 1 stands for On
 
 ExposureAutoMode: 0 # 0 stands for Off, 1 stands for Once, 2 stands for Continues
-ExposureTime: 15000 # us
+ExposureTime: 30000 # us
 
 # ExposureAutoMode: 2
 # AutoExposureTimeLower: 100

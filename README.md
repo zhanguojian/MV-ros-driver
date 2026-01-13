@@ -1,2 +1,0 @@
-# MV-ros-driver
-MV

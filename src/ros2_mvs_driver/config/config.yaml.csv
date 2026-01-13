@@ -1,0 +1,26 @@
+image_width: 1280
+image_height: 1024
+camera_name: hik_camera
+camera_matrix:
+  rows: 3
+  cols: 3
+  data: [1310.99214,    0.     ,  628.87094,
+            0.     , 1310.49153,  484.59844,
+            0.     ,    0.     ,    1.     ]
+distortion_model: plumb_bob
+distortion_coefficients:
+  rows: 1
+  cols: 5
+  data: [-0.079311, 0.093974, -0.001713, -0.000084, 0.000000]
+rectification_matrix:
+  rows: 3
+  cols: 3
+  data: [1., 0., 0.,
+         0., 1., 0.,
+         0., 0., 1.]
+projection_matrix:
+  rows: 3
+  cols: 4
+  data: [1291.98743,    0.     ,  628.11674,    0.     ,
+            0.     , 1295.65125,  482.62727,    0.     ,
+            0.     ,    0.     ,    1.     ,    0.     ]
