@@ -1,0 +1,39 @@
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function ‘void GrabTrigger::setParameters(cv::FileStorage&)’:
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:105:9: error: ‘MV_CC_SetExposureTimeLower’ was not declared in this scope; did you mean ‘MV_CC_SetAutoExposureTimeLower’?
+  105 |         MV_CC_SetExposureTimeLower(handle_, ExposureTimeLower);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+      |         MV_CC_SetAutoExposureTimeLower
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:106:9: error: ‘MV_CC_SetExposureTimeUpper’ was not declared in this scope; did you mean ‘MV_CC_SetAutoExposureTimeUpper’?
+  106 |         MV_CC_SetExposureTimeUpper(handle_, ExposureTimeUpper);
+      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+      |         MV_CC_SetAutoExposureTimeUpper
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function ‘bool GrabTrigger::initCamera(std::string, int, cv::FileStorage&)’:
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:160:51: error: ‘MV_USB3_DEVICE’ was not declared in this scope; did you mean ‘MV_USB_DEVICE’?
+  160 |     int nRet = MV_CC_EnumDevices(MV_GIGE_DEVICE | MV_USB3_DEVICE, &device_list);
+      |                                                   ^~~~~~~~~~~~~~
+      |                                                   MV_USB_DEVICE
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:168:21: error: ‘MV_CC_DEVICE_INFO_LIST’ {aka ‘struct _MV_CC_DEVICE_INFO_LIST_’} has no member named ‘nDeviceCount’; did you mean ‘nDeviceNum’?
+  168 |     if (device_list.nDeviceCount > 0) {
+      |                     ^~~~~~~~~~~~
+      |                     nDeviceNum
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:173:54: error: ‘MV_CC_DEVICE_INFO_LIST’ {aka ‘struct _MV_CC_DEVICE_INFO_LIST_’} has no member named ‘nDeviceCount’; did you mean ‘nDeviceNum’?
+  173 |             for (unsigned int i = 0; i < device_list.nDeviceCount; i++) {
+      |                                                      ^~~~~~~~~~~~
+      |                                                      nDeviceNum
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function ‘void GrabTrigger::WorkerThread()’:
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:219:5: error: ‘MV_CC_INTVALUE’ was not declared in this scope; did you mean ‘MVCC_INTVALUE’?
+  219 |     MV_CC_INTVALUE stParam;
+      |     ^~~~~~~~~~~~~~
+      |     MVCC_INTVALUE
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:220:13: error: ‘stParam’ was not declared in this scope
+  220 |     memset(&stParam, 0, sizeof(MV_CC_INTVALUE));
+      |             ^~~~~~~
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:258:25: warning: comparison of integer expressions of different signedness: ‘int’ and ‘unsigned int’ [-Wsign-compare]
+  258 |         } else if (nRet != 0x80000007 && nRet != 0x80000107) {
+      |                    ~~~~~^~~~~~~~~~~~~
+/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:258:47: warning: comparison of integer expressions of different signedness: ‘int’ and ‘unsigned int’ [-Wsign-compare]
+  258 |         } else if (nRet != 0x80000007 && nRet != 0x80000107) {
+      |                                          ~~~~~^~~~~~~~~~~~~
+gmake[2]: *** [CMakeFiles/grab_trigger.dir/build.make:76：CMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o] 错误 1
+gmake[1]: *** [CMakeFiles/Makefile2:137：CMakeFiles/grab_trigger.dir/all] 错误 2
+gmake: *** [Makefile:146：all] 错误 2

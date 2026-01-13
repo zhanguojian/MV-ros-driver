@@ -1,0 +1,94 @@
+[0.000000] (-) TimerEvent: {}
+[0.000056] (grab_trigger) JobQueued: {'identifier': 'grab_trigger', 'dependencies': OrderedDict()}
+[0.000392] (grab_trigger) JobStarted: {'identifier': 'grab_trigger'}
+[0.007303] (grab_trigger) JobProgress: {'identifier': 'grab_trigger', 'progress': 'cmake'}
+[0.007804] (grab_trigger) JobProgress: {'identifier': 'grab_trigger', 'progress': 'build'}
+[0.008400] (grab_trigger) Command: {'cmd': ['/usr/bin/cmake', '--build', '/home/zgj/mvs_ros_driver/build/grab_trigger', '--', '-j16', '-l16'], 'cwd': '/home/zgj/mvs_ros_driver/build/grab_trigger', 'env': OrderedDict([('LESSOPEN', '| /usr/bin/lesspipe %s'), ('VSCODE_CWD', '/home/zgj/mvs_ros_driver'), ('VSCODE_ESM_ENTRYPOINT', 'vs/workbench/api/node/extensionHostProcess'), ('LANGUAGE', 'zh_CN:zh'), ('USER', 'zgj'), ('VSCODE_NLS_CONFIG', '{"userLocale":"zh-cn","osLocale":"zh-cn","resolvedLanguage":"en","defaultMessagesFile":"/usr/share/cursor/resources/app/out/nls.messages.json","locale":"zh-cn","availableLanguages":{}}'), ('VSCODE_HANDLES_UNCAUGHT_ERRORS', 'true'), ('XDG_SESSION_TYPE', 'x11'), ('ALLUSERSPROFILE', '/opt/MVS/MVFG'), ('SHLVL', '2'), ('LD_LIBRARY_PATH', '/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:/usr/lib/x86_64-linux-gnu/gazebo-11/plugins:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/x86_64-linux-gnu:/opt/ros/humble/lib:/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:'), ('HOME', '/home/zgj'), ('CHROME_DESKTOP', 'cursor.desktop'), ('OLDPWD', '/home/zgj/mvs_ros_driver/src'), ('DESKTOP_SESSION', 'ubuntu'), ('VSCODE_IPC_HOOK', '/run/user/1000/vscode-2ddbf359-2.2.-main.sock'), ('ROS_PYTHON_VERSION', '3'), ('GNOME_SHELL_SESSION_MODE', 'ubuntu'), ('GTK_MODULES', 'gail:atk-bridge'), ('MANAGERPID', '3634'), ('SYSTEMD_EXEC_PID', '4180'), ('NO_COLOR', '1'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('COLORTERM', 'truecolor'), ('TERMINATOR_DBUS_NAME', 'net.tenshu.Terminator23558193cd9818af7fe4d2c2f5bd9d00f'), ('GIO_LAUNCHED_DESKTOP_FILE_PID', '31145'), ('VSCODE_CRASH_REPORTER_PROCESS_TYPE', 'extensionHost'), ('MANDATORY_PATH', '/usr/share/gconf/ubuntu.mandatory.path'), ('VSCODE_L10N_BUNDLE_LOCATION', ''), ('COLCON_PREFIX_PATH', '/home/zgj/hik_ws/install'), ('ROS_DISTRO', 'humble'), ('GTK_IM_MODULE', 'ibus'), ('LOGNAME', 'zgj'), ('FORCE_COLOR', '0'), ('JOURNAL_STREAM', '8:11173'), ('_', '/usr/bin/colcon'), ('ROS_VERSION', '2'), ('XDG_SESSION_CLASS', 'user'), ('DEFAULTS_PATH', '/usr/share/gconf/ubuntu.default.path'), ('USERNAME', 'zgj'), ('TERM', 'dumb'), ('EVERYSPHERE_RIPGREP_PATH', '/usr/share/cursor/resources/app/node_modules/@vscode/ripgrep/bin/rg'), ('GNOME_DESKTOP_SESSION_ID', 'this-is-deprecated'), ('ROS_LOCALHOST_ONLY', '0'), ('COMPOSER_NO_INTERACTION', '1'), ('WINDOWPATH', '2'), ('MVCAM_SDK_PATH', '/opt/MVS'), ('PATH', '/opt/ros/humble/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/snap/bin'), ('SESSION_MANAGER', 'local/zgj-ROG-Strix-G712LW-G712LW:@/tmp/.ICE-unix/4020,unix/zgj-ROG-Strix-G712LW-G712LW:/tmp/.ICE-unix/4020'), ('INVOCATION_ID', 'c0e7c5e3fd9b448b996d91ac7df4893c'), ('MVCAM_GENICAM_CLPROTOCOL', '/opt/MVS/lib/CLProtocol'), ('XDG_MENU_PREFIX', 'gnome-'), ('VSCODE_PROCESS_TITLE', 'extension-host  [4-3]'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('GDK_BACKEND', 'x11'), ('CURSOR_AGENT', '1'), ('DISPLAY', ':1'), ('TERMINATOR_DBUS_PATH', '/net/tenshu/Terminator2'), ('LANG', 'zh_CN.UTF-8'), ('XDG_CURRENT_DESKTOP', 'Unity'), ('IBUS_DISABLE_SNOOPER', '1'), ('XMODIFIERS', '@im=ibus'), ('XDG_SESSION_DESKTOP', 'ubuntu'), ('XAUTHORITY', '/run/user/1000/gdm/Xauthority'), ('LS_COLORS', ''), ('CURSOR_TRACE_ID', 'dd23c7d935fe4050a36a2ed6c69d6edf'), ('SSH_AGENT_LAUNCHER', 'gnome-keyring'), ('SSH_AUTH_SOCK', '/run/user/1000/keyring/ssh'), ('AMENT_PREFIX_PATH', '/opt/ros/humble'), ('CURSOR_CLI_MODE', 'local'), ('ORIGINAL_XDG_CURRENT_DESKTOP', 'ubuntu:GNOME'), ('SHELL', '/bin/bash'), ('TERMINATOR_UUID', 'urn:uuid:43158f9f-66f9-4ee9-b68e-cf574b1e7ca5'), ('QT_ACCESSIBILITY', '1'), ('NO_AT_BRIDGE', '1'), ('CURSOR_CLI', 'ELECTRON_RUN_AS_NODE=1 "/usr/share/cursor/bin/../cursor" "/usr/share/cursor/bin/../resources/app/out/cli.js"'), ('GDMSESSION', 'ubuntu'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('GPG_AGENT_INFO', '/run/user/1000/gnupg/S.gpg-agent:0:1'), ('QT_IM_MODULE', 'ibus'), ('PWD', '/home/zgj/mvs_ros_driver/build/grab_trigger'), ('VSCODE_CLI', '1'), ('XDG_CONFIG_DIRS', '/etc/xdg/xdg-ubuntu:/etc/xdg'), ('VSCODE_CODE_CACHE_PATH', '/home/zgj/.config/Cursor/CachedData/32cfbe848b35d9eb320980195985450f244b3030'), ('XDG_DATA_DIRS', '/usr/share/ubuntu:/usr/share/gnome:/home/zgj/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/:/var/lib/snapd/desktop'), ('PYTHONPATH', '/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages'), ('MVCAM_SDK_VERSION', '4.7.0'), ('COLCON', '1'), ('_ZO_DOCTOR', '0'), ('VTE_VERSION', '6800'), ('ELECTRON_NO_ATTACH_CONSOLE', '1'), ('CMAKE_PREFIX_PATH', '/home/zgj/hik_ws/install/hik_camera:/opt/ros/humble'), ('VSCODE_PID', '10860'), ('MVCAM_COMMON_RUNENV', '/opt/MVS/lib')]), 'shell': False}
+[0.048306] (grab_trigger) StdoutLine: {'line': b'Consolidate compiler generated dependencies of target grab_trigger\n'}
+[0.060975] (grab_trigger) StdoutLine: {'line': b'[ 50%] Building CXX object CMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o\n'}
+[0.099815] (-) TimerEvent: {}
+[0.199963] (-) TimerEvent: {}
+[0.300116] (-) TimerEvent: {}
+[0.400284] (-) TimerEvent: {}
+[0.500464] (-) TimerEvent: {}
+[0.600637] (-) TimerEvent: {}
+[0.700784] (-) TimerEvent: {}
+[0.800933] (-) TimerEvent: {}
+[0.901079] (-) TimerEvent: {}
+[1.001234] (-) TimerEvent: {}
+[1.101380] (-) TimerEvent: {}
+[1.201531] (-) TimerEvent: {}
+[1.301682] (-) TimerEvent: {}
+[1.401832] (-) TimerEvent: {}
+[1.501990] (-) TimerEvent: {}
+[1.602165] (-) TimerEvent: {}
+[1.702355] (-) TimerEvent: {}
+[1.802537] (-) TimerEvent: {}
+[1.902721] (-) TimerEvent: {}
+[2.002891] (-) TimerEvent: {}
+[2.103062] (-) TimerEvent: {}
+[2.203227] (-) TimerEvent: {}
+[2.303386] (-) TimerEvent: {}
+[2.403545] (-) TimerEvent: {}
+[2.503698] (-) TimerEvent: {}
+[2.603857] (-) TimerEvent: {}
+[2.704011] (-) TimerEvent: {}
+[2.804164] (-) TimerEvent: {}
+[2.904328] (-) TimerEvent: {}
+[3.004480] (-) TimerEvent: {}
+[3.104647] (-) TimerEvent: {}
+[3.107184] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function \xe2\x80\x98void GrabTrigger::setParameters(cv::FileStorage&)\xe2\x80\x99:\n'}
+[3.123300] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:105:9: error: \xe2\x80\x98MV_CC_SetExposureTimeLower\xe2\x80\x99 was not declared in this scope; did you mean \xe2\x80\x98MV_CC_SetAutoExposureTimeLower\xe2\x80\x99?\n'}
+[3.123410] (grab_trigger) StderrLine: {'line': b'  105 |         MV_CC_SetExposureTimeLower(handle_, ExposureTimeLower);\n'}
+[3.123516] (grab_trigger) StderrLine: {'line': b'      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~\n'}
+[3.123576] (grab_trigger) StderrLine: {'line': b'      |         MV_CC_SetAutoExposureTimeLower\n'}
+[3.123633] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:106:9: error: \xe2\x80\x98MV_CC_SetExposureTimeUpper\xe2\x80\x99 was not declared in this scope; did you mean \xe2\x80\x98MV_CC_SetAutoExposureTimeUpper\xe2\x80\x99?\n'}
+[3.123691] (grab_trigger) StderrLine: {'line': b'  106 |         MV_CC_SetExposureTimeUpper(handle_, ExposureTimeUpper);\n'}
+[3.123748] (grab_trigger) StderrLine: {'line': b'      |         ^~~~~~~~~~~~~~~~~~~~~~~~~~\n'}
+[3.123804] (grab_trigger) StderrLine: {'line': b'      |         MV_CC_SetAutoExposureTimeUpper\n'}
+[3.133178] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function \xe2\x80\x98bool GrabTrigger::initCamera(std::string, int, cv::FileStorage&)\xe2\x80\x99:\n'}
+[3.133332] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:160:51: error: \xe2\x80\x98MV_USB3_DEVICE\xe2\x80\x99 was not declared in this scope; did you mean \xe2\x80\x98MV_USB_DEVICE\xe2\x80\x99?\n'}
+[3.133405] (grab_trigger) StderrLine: {'line': b'  160 |     int nRet = MV_CC_EnumDevices(MV_GIGE_DEVICE | MV_USB3_DEVICE, &device_list);\n'}
+[3.133462] (grab_trigger) StderrLine: {'line': b'      |                                                   ^~~~~~~~~~~~~~\n'}
+[3.133630] (grab_trigger) StderrLine: {'line': b'      |                                                   MV_USB_DEVICE\n'}
+[3.133686] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:168:21: error: \xe2\x80\x98MV_CC_DEVICE_INFO_LIST\xe2\x80\x99 {aka \xe2\x80\x98struct _MV_CC_DEVICE_INFO_LIST_\xe2\x80\x99} has no member named \xe2\x80\x98nDeviceCount\xe2\x80\x99; did you mean \xe2\x80\x98nDeviceNum\xe2\x80\x99?\n'}
+[3.133744] (grab_trigger) StderrLine: {'line': b'  168 |     if (device_list.nDeviceCount > 0) {\n'}
+[3.133799] (grab_trigger) StderrLine: {'line': b'      |                     ^~~~~~~~~~~~\n'}
+[3.133853] (grab_trigger) StderrLine: {'line': b'      |                     nDeviceNum\n'}
+[3.133907] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:173:54: error: \xe2\x80\x98MV_CC_DEVICE_INFO_LIST\xe2\x80\x99 {aka \xe2\x80\x98struct _MV_CC_DEVICE_INFO_LIST_\xe2\x80\x99} has no member named \xe2\x80\x98nDeviceCount\xe2\x80\x99; did you mean \xe2\x80\x98nDeviceNum\xe2\x80\x99?\n'}
+[3.133963] (grab_trigger) StderrLine: {'line': b'  173 |             for (unsigned int i = 0; i < device_list.nDeviceCount; i++) {\n'}
+[3.134017] (grab_trigger) StderrLine: {'line': b'      |                                                      ^~~~~~~~~~~~\n'}
+[3.134071] (grab_trigger) StderrLine: {'line': b'      |                                                      nDeviceNum\n'}
+[3.144747] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function \xe2\x80\x98void GrabTrigger::WorkerThread()\xe2\x80\x99:\n'}
+[3.144885] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:219:5: error: \xe2\x80\x98MV_CC_INTVALUE\xe2\x80\x99 was not declared in this scope; did you mean \xe2\x80\x98MVCC_INTVALUE\xe2\x80\x99?\n'}
+[3.144951] (grab_trigger) StderrLine: {'line': b'  219 |     MV_CC_INTVALUE stParam;\n'}
+[3.145006] (grab_trigger) StderrLine: {'line': b'      |     ^~~~~~~~~~~~~~\n'}
+[3.145060] (grab_trigger) StderrLine: {'line': b'      |     MVCC_INTVALUE\n'}
+[3.152052] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:220:13: error: \xe2\x80\x98stParam\xe2\x80\x99 was not declared in this scope\n'}
+[3.152138] (grab_trigger) StderrLine: {'line': b'  220 |     memset(&stParam, 0, sizeof(MV_CC_INTVALUE));\n'}
+[3.152194] (grab_trigger) StderrLine: {'line': b'      |             ^~~~~~~\n'}
+[3.158352] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:258:25: warning: comparison of integer expressions of different signedness: \xe2\x80\x98int\xe2\x80\x99 and \xe2\x80\x98unsigned int\xe2\x80\x99 [-Wsign-compare]\n'}
+[3.158440] (grab_trigger) StderrLine: {'line': b'  258 |         } else if (nRet != 0x80000007 && nRet != 0x80000107) {\n'}
+[3.158497] (grab_trigger) StderrLine: {'line': b'      |                    ~~~~~^~~~~~~~~~~~~\n'}
+[3.158552] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:258:47: warning: comparison of integer expressions of different signedness: \xe2\x80\x98int\xe2\x80\x99 and \xe2\x80\x98unsigned int\xe2\x80\x99 [-Wsign-compare]\n'}
+[3.158608] (grab_trigger) StderrLine: {'line': b'  258 |         } else if (nRet != 0x80000007 && nRet != 0x80000107) {\n'}
+[3.158661] (grab_trigger) StderrLine: {'line': b'      |                                          ~~~~~^~~~~~~~~~~~~\n'}
+[3.204734] (-) TimerEvent: {}
+[3.304891] (-) TimerEvent: {}
+[3.405048] (-) TimerEvent: {}
+[3.505208] (-) TimerEvent: {}
+[3.605371] (-) TimerEvent: {}
+[3.705524] (-) TimerEvent: {}
+[3.805680] (-) TimerEvent: {}
+[3.905835] (-) TimerEvent: {}
+[4.006007] (-) TimerEvent: {}
+[4.106167] (-) TimerEvent: {}
+[4.206334] (-) TimerEvent: {}
+[4.306495] (-) TimerEvent: {}
+[4.406667] (-) TimerEvent: {}
+[4.445452] (grab_trigger) StderrLine: {'line': b'gmake[2]: *** [CMakeFiles/grab_trigger.dir/build.make:76\xef\xbc\x9aCMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o] \xe9\x94\x99\xe8\xaf\xaf 1\n'}
+[4.445680] (grab_trigger) StderrLine: {'line': b'gmake[1]: *** [CMakeFiles/Makefile2:137\xef\xbc\x9aCMakeFiles/grab_trigger.dir/all] \xe9\x94\x99\xe8\xaf\xaf 2\n'}
+[4.445869] (grab_trigger) StderrLine: {'line': b'gmake: *** [Makefile:146\xef\xbc\x9aall] \xe9\x94\x99\xe8\xaf\xaf 2\n'}
+[4.447710] (grab_trigger) CommandEnded: {'returncode': 2}
+[4.458693] (grab_trigger) JobEnded: {'identifier': 'grab_trigger', 'rc': 2}
+[4.469091] (-) EventReactorShutdown: {}

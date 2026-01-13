@@ -1,0 +1,22 @@
+[35m[1mConsolidate compiler generated dependencies of target hik_camera[0m
+[100%] Built target hik_camera
+-- Install configuration: ""
+-- Execute custom install script
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/lib/hik_camera/hik_camera
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/config/config_path.yaml
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/launch/hik_camera.launch.py
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/ament_index/resource_index/package_run_dependencies/hik_camera
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/ament_index/resource_index/parent_prefix_path/hik_camera
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/environment/ament_prefix_path.sh
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/environment/ament_prefix_path.dsv
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/environment/path.sh
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/environment/path.dsv
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/local_setup.bash
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/local_setup.sh
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/local_setup.zsh
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/local_setup.dsv
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/package.dsv
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/ament_index/resource_index/packages/hik_camera
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/cmake/hik_cameraConfig.cmake
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/cmake/hik_cameraConfig-version.cmake
+-- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/package.xml

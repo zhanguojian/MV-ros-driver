@@ -1,0 +1,90 @@
+[0.000000] (-) TimerEvent: {}
+[0.000141] (grab_trigger) JobQueued: {'identifier': 'grab_trigger', 'dependencies': OrderedDict()}
+[0.000169] (grab_trigger) JobStarted: {'identifier': 'grab_trigger'}
+[0.006764] (grab_trigger) JobProgress: {'identifier': 'grab_trigger', 'progress': 'cmake'}
+[0.007257] (grab_trigger) JobProgress: {'identifier': 'grab_trigger', 'progress': 'build'}
+[0.007861] (grab_trigger) Command: {'cmd': ['/usr/bin/cmake', '--build', '/home/zgj/mvs_ros_driver/build/grab_trigger', '--', '-j16', '-l16'], 'cwd': '/home/zgj/mvs_ros_driver/build/grab_trigger', 'env': OrderedDict([('LESSOPEN', '| /usr/bin/lesspipe %s'), ('VSCODE_CWD', '/home/zgj/mvs_ros_driver'), ('VSCODE_ESM_ENTRYPOINT', 'vs/workbench/api/node/extensionHostProcess'), ('LANGUAGE', 'zh_CN:zh'), ('USER', 'zgj'), ('VSCODE_NLS_CONFIG', '{"userLocale":"zh-cn","osLocale":"zh-cn","resolvedLanguage":"en","defaultMessagesFile":"/usr/share/cursor/resources/app/out/nls.messages.json","locale":"zh-cn","availableLanguages":{}}'), ('VSCODE_HANDLES_UNCAUGHT_ERRORS', 'true'), ('XDG_SESSION_TYPE', 'x11'), ('ALLUSERSPROFILE', '/opt/MVS/MVFG'), ('SHLVL', '2'), ('LD_LIBRARY_PATH', '/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:/usr/lib/x86_64-linux-gnu/gazebo-11/plugins:/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/x86_64-linux-gnu:/opt/ros/humble/lib:/opt/MVS/lib/64:/opt/MVS/lib/32:/opt/MVS/lib/64:/opt/MVS/lib/32:'), ('HOME', '/home/zgj'), ('CHROME_DESKTOP', 'cursor.desktop'), ('OLDPWD', '/home/zgj/mvs_ros_driver/src'), ('DESKTOP_SESSION', 'ubuntu'), ('VSCODE_IPC_HOOK', '/run/user/1000/vscode-2ddbf359-2.2.-main.sock'), ('ROS_PYTHON_VERSION', '3'), ('GNOME_SHELL_SESSION_MODE', 'ubuntu'), ('GTK_MODULES', 'gail:atk-bridge'), ('MANAGERPID', '3634'), ('SYSTEMD_EXEC_PID', '4180'), ('NO_COLOR', '1'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('COLORTERM', 'truecolor'), ('TERMINATOR_DBUS_NAME', 'net.tenshu.Terminator23558193cd9818af7fe4d2c2f5bd9d00f'), ('GIO_LAUNCHED_DESKTOP_FILE_PID', '31145'), ('VSCODE_CRASH_REPORTER_PROCESS_TYPE', 'extensionHost'), ('MANDATORY_PATH', '/usr/share/gconf/ubuntu.mandatory.path'), ('VSCODE_L10N_BUNDLE_LOCATION', ''), ('COLCON_PREFIX_PATH', '/home/zgj/hik_ws/install'), ('ROS_DISTRO', 'humble'), ('GTK_IM_MODULE', 'ibus'), ('LOGNAME', 'zgj'), ('FORCE_COLOR', '0'), ('JOURNAL_STREAM', '8:11173'), ('_', '/usr/bin/colcon'), ('ROS_VERSION', '2'), ('XDG_SESSION_CLASS', 'user'), ('DEFAULTS_PATH', '/usr/share/gconf/ubuntu.default.path'), ('USERNAME', 'zgj'), ('TERM', 'dumb'), ('EVERYSPHERE_RIPGREP_PATH', '/usr/share/cursor/resources/app/node_modules/@vscode/ripgrep/bin/rg'), ('GNOME_DESKTOP_SESSION_ID', 'this-is-deprecated'), ('ROS_LOCALHOST_ONLY', '0'), ('COMPOSER_NO_INTERACTION', '1'), ('WINDOWPATH', '2'), ('MVCAM_SDK_PATH', '/opt/MVS'), ('PATH', '/opt/ros/humble/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin:/snap/bin'), ('SESSION_MANAGER', 'local/zgj-ROG-Strix-G712LW-G712LW:@/tmp/.ICE-unix/4020,unix/zgj-ROG-Strix-G712LW-G712LW:/tmp/.ICE-unix/4020'), ('INVOCATION_ID', 'c0e7c5e3fd9b448b996d91ac7df4893c'), ('MVCAM_GENICAM_CLPROTOCOL', '/opt/MVS/lib/CLProtocol'), ('XDG_MENU_PREFIX', 'gnome-'), ('VSCODE_PROCESS_TITLE', 'extension-host  [4-3]'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('GDK_BACKEND', 'x11'), ('CURSOR_AGENT', '1'), ('DISPLAY', ':1'), ('TERMINATOR_DBUS_PATH', '/net/tenshu/Terminator2'), ('LANG', 'zh_CN.UTF-8'), ('XDG_CURRENT_DESKTOP', 'Unity'), ('IBUS_DISABLE_SNOOPER', '1'), ('XMODIFIERS', '@im=ibus'), ('XDG_SESSION_DESKTOP', 'ubuntu'), ('XAUTHORITY', '/run/user/1000/gdm/Xauthority'), ('LS_COLORS', ''), ('CURSOR_TRACE_ID', 'dd23c7d935fe4050a36a2ed6c69d6edf'), ('SSH_AGENT_LAUNCHER', 'gnome-keyring'), ('SSH_AUTH_SOCK', '/run/user/1000/keyring/ssh'), ('AMENT_PREFIX_PATH', '/opt/ros/humble'), ('CURSOR_CLI_MODE', 'local'), ('ORIGINAL_XDG_CURRENT_DESKTOP', 'ubuntu:GNOME'), ('SHELL', '/bin/bash'), ('TERMINATOR_UUID', 'urn:uuid:43158f9f-66f9-4ee9-b68e-cf574b1e7ca5'), ('QT_ACCESSIBILITY', '1'), ('NO_AT_BRIDGE', '1'), ('CURSOR_CLI', 'ELECTRON_RUN_AS_NODE=1 "/usr/share/cursor/bin/../cursor" "/usr/share/cursor/bin/../resources/app/out/cli.js"'), ('GDMSESSION', 'ubuntu'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('GPG_AGENT_INFO', '/run/user/1000/gnupg/S.gpg-agent:0:1'), ('QT_IM_MODULE', 'ibus'), ('PWD', '/home/zgj/mvs_ros_driver/build/grab_trigger'), ('VSCODE_CLI', '1'), ('XDG_CONFIG_DIRS', '/etc/xdg/xdg-ubuntu:/etc/xdg'), ('VSCODE_CODE_CACHE_PATH', '/home/zgj/.config/Cursor/CachedData/32cfbe848b35d9eb320980195985450f244b3030'), ('XDG_DATA_DIRS', '/usr/share/ubuntu:/usr/share/gnome:/home/zgj/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/:/var/lib/snapd/desktop'), ('PYTHONPATH', '/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages'), ('MVCAM_SDK_VERSION', '4.7.0'), ('COLCON', '1'), ('_ZO_DOCTOR', '0'), ('VTE_VERSION', '6800'), ('ELECTRON_NO_ATTACH_CONSOLE', '1'), ('CMAKE_PREFIX_PATH', '/home/zgj/hik_ws/install/hik_camera:/opt/ros/humble'), ('VSCODE_PID', '10860'), ('MVCAM_COMMON_RUNENV', '/opt/MVS/lib')]), 'shell': False}
+[0.053913] (grab_trigger) StdoutLine: {'line': b'Consolidate compiler generated dependencies of target grab_trigger\n'}
+[0.066997] (grab_trigger) StdoutLine: {'line': b'[ 50%] Building CXX object CMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o\n'}
+[0.099541] (-) TimerEvent: {}
+[0.199676] (-) TimerEvent: {}
+[0.299834] (-) TimerEvent: {}
+[0.399995] (-) TimerEvent: {}
+[0.500148] (-) TimerEvent: {}
+[0.600298] (-) TimerEvent: {}
+[0.700450] (-) TimerEvent: {}
+[0.800603] (-) TimerEvent: {}
+[0.900764] (-) TimerEvent: {}
+[1.000917] (-) TimerEvent: {}
+[1.101071] (-) TimerEvent: {}
+[1.201243] (-) TimerEvent: {}
+[1.301422] (-) TimerEvent: {}
+[1.401573] (-) TimerEvent: {}
+[1.501678] (-) TimerEvent: {}
+[1.601832] (-) TimerEvent: {}
+[1.701982] (-) TimerEvent: {}
+[1.802132] (-) TimerEvent: {}
+[1.902281] (-) TimerEvent: {}
+[2.002433] (-) TimerEvent: {}
+[2.102582] (-) TimerEvent: {}
+[2.202743] (-) TimerEvent: {}
+[2.302897] (-) TimerEvent: {}
+[2.403044] (-) TimerEvent: {}
+[2.503193] (-) TimerEvent: {}
+[2.603340] (-) TimerEvent: {}
+[2.703491] (-) TimerEvent: {}
+[2.803657] (-) TimerEvent: {}
+[2.903816] (-) TimerEvent: {}
+[3.003973] (-) TimerEvent: {}
+[3.090233] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function \xe2\x80\x98void GrabTrigger::setParameters(cv::FileStorage&)\xe2\x80\x99:\n'}
+[3.090428] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:103:64: error: conversion from \xe2\x80\x98cv::FileNode\xe2\x80\x99 to \xe2\x80\x98unsigned int\xe2\x80\x99 is ambiguous\n'}
+[3.090511] (grab_trigger) StderrLine: {'line': b'  103 |         unsigned int ExposureTimeLower = fs["ExposureTimeLower"];\n'}
+[3.090598] (grab_trigger) StderrLine: {'line': b'      |                                                                ^\n'}
+[3.090682] (grab_trigger) StderrLine: {'line': b'In file included from /usr/include/opencv4/opencv2/core.hpp:59,\n'}
+[3.090747] (grab_trigger) StderrLine: {'line': b'                 from /usr/include/opencv4/opencv2/core/core.hpp:48,\n'}
+[3.090809] (grab_trigger) StderrLine: {'line': b'                 from /opt/ros/humble/include/cv_bridge/cv_bridge/cv_bridge.h:43,\n'}
+[3.090870] (grab_trigger) StderrLine: {'line': b'                 from /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:4:\n'}
+[3.090930] (grab_trigger) StderrLine: {'line': b'/usr/include/opencv4/opencv2/core/persistence.hpp:575:5: note: candidate: \xe2\x80\x98cv::FileNode::operator int() const\xe2\x80\x99\n'}
+[3.090989] (grab_trigger) StderrLine: {'line': b'  575 |     operator int() const;\n'}
+[3.091047] (grab_trigger) StderrLine: {'line': b'      |     ^~~~~~~~\n'}
+[3.091104] (grab_trigger) StderrLine: {'line': b'/usr/include/opencv4/opencv2/core/persistence.hpp:577:5: note: candidate: \xe2\x80\x98cv::FileNode::operator float() const\xe2\x80\x99\n'}
+[3.091161] (grab_trigger) StderrLine: {'line': b'  577 |     operator float() const;\n'}
+[3.091223] (grab_trigger) StderrLine: {'line': b'      |     ^~~~~~~~\n'}
+[3.091279] (grab_trigger) StderrLine: {'line': b'/usr/include/opencv4/opencv2/core/persistence.hpp:579:5: note: candidate: \xe2\x80\x98cv::FileNode::operator double() const\xe2\x80\x99\n'}
+[3.091335] (grab_trigger) StderrLine: {'line': b'  579 |     operator double() const;\n'}
+[3.091391] (grab_trigger) StderrLine: {'line': b'      |     ^~~~~~~~\n'}
+[3.091446] (grab_trigger) StderrLine: {'line': b'/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:104:64: error: conversion from \xe2\x80\x98cv::FileNode\xe2\x80\x99 to \xe2\x80\x98unsigned int\xe2\x80\x99 is ambiguous\n'}
+[3.091503] (grab_trigger) StderrLine: {'line': b'  104 |         unsigned int ExposureTimeUpper = fs["ExposureTimeUpper"];\n'}
+[3.091561] (grab_trigger) StderrLine: {'line': b'      |                                                                ^\n'}
+[3.091617] (grab_trigger) StderrLine: {'line': b'In file included from /usr/include/opencv4/opencv2/core.hpp:59,\n'}
+[3.091694] (grab_trigger) StderrLine: {'line': b'                 from /usr/include/opencv4/opencv2/core/core.hpp:48,\n'}
+[3.091752] (grab_trigger) StderrLine: {'line': b'                 from /opt/ros/humble/include/cv_bridge/cv_bridge/cv_bridge.h:43,\n'}
+[3.091808] (grab_trigger) StderrLine: {'line': b'                 from /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:4:\n'}
+[3.091865] (grab_trigger) StderrLine: {'line': b'/usr/include/opencv4/opencv2/core/persistence.hpp:575:5: note: candidate: \xe2\x80\x98cv::FileNode::operator int() const\xe2\x80\x99\n'}
+[3.091921] (grab_trigger) StderrLine: {'line': b'  575 |     operator int() const;\n'}
+[3.091976] (grab_trigger) StderrLine: {'line': b'      |     ^~~~~~~~\n'}
+[3.092032] (grab_trigger) StderrLine: {'line': b'/usr/include/opencv4/opencv2/core/persistence.hpp:577:5: note: candidate: \xe2\x80\x98cv::FileNode::operator float() const\xe2\x80\x99\n'}
+[3.092088] (grab_trigger) StderrLine: {'line': b'  577 |     operator float() const;\n'}
+[3.092144] (grab_trigger) StderrLine: {'line': b'      |     ^~~~~~~~\n'}
+[3.092199] (grab_trigger) StderrLine: {'line': b'/usr/include/opencv4/opencv2/core/persistence.hpp:579:5: note: candidate: \xe2\x80\x98cv::FileNode::operator double() const\xe2\x80\x99\n'}
+[3.092255] (grab_trigger) StderrLine: {'line': b'  579 |     operator double() const;\n'}
+[3.092311] (grab_trigger) StderrLine: {'line': b'      |     ^~~~~~~~\n'}
+[3.104045] (-) TimerEvent: {}
+[3.204190] (-) TimerEvent: {}
+[3.304366] (-) TimerEvent: {}
+[3.404521] (-) TimerEvent: {}
+[3.504674] (-) TimerEvent: {}
+[3.604838] (-) TimerEvent: {}
+[3.704993] (-) TimerEvent: {}
+[3.805154] (-) TimerEvent: {}
+[3.905337] (-) TimerEvent: {}
+[4.005528] (-) TimerEvent: {}
+[4.105689] (-) TimerEvent: {}
+[4.205867] (-) TimerEvent: {}
+[4.306033] (-) TimerEvent: {}
+[4.321145] (grab_trigger) StderrLine: {'line': b'gmake[2]: *** [CMakeFiles/grab_trigger.dir/build.make:76\xef\xbc\x9aCMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o] \xe9\x94\x99\xe8\xaf\xaf 1\n'}
+[4.321355] (grab_trigger) StderrLine: {'line': b'gmake[1]: *** [CMakeFiles/Makefile2:137\xef\xbc\x9aCMakeFiles/grab_trigger.dir/all] \xe9\x94\x99\xe8\xaf\xaf 2\n'}
+[4.321487] (grab_trigger) StderrLine: {'line': b'gmake: *** [Makefile:146\xef\xbc\x9aall] \xe9\x94\x99\xe8\xaf\xaf 2\n'}
+[4.323383] (grab_trigger) CommandEnded: {'returncode': 2}
+[4.332963] (grab_trigger) JobEnded: {'identifier': 'grab_trigger', 'rc': 2}
+[4.343432] (-) EventReactorShutdown: {}

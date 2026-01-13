@@ -1,0 +1,5 @@
+[0.009s] Invoking command in '/home/zgj/mvs_ros_driver/build/grab_trigger': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/grab_trigger -- -j16 -l16
+[0.025s] [0mCMake Error: The source directory "/home/zgj/mvs_ros_driver" does not appear to contain CMakeLists.txt.
+[0.025s] Specify --help for usage, or press the help button on the CMake GUI.[0m
+[0.026s] gmake: *** [Makefile:267：cmake_check_build_system] 错误 1
+[0.028s] Invoked command in '/home/zgj/mvs_ros_driver/build/grab_trigger' returned '2': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/grab_trigger -- -j16 -l16

@@ -1,0 +1,27 @@
+[0.010s] Invoking command in '/home/zgj/mvs_ros_driver/build/hik_camera': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/hik_camera -- -j16 -l16
+[0.060s] [ 50%] [32mBuilding CXX object CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o[0m
+[4.363s] [100%] [32m[1mLinking CXX executable hik_camera[0m
+[4.681s] [100%] Built target hik_camera
+[4.691s] Invoked command in '/home/zgj/mvs_ros_driver/build/hik_camera' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/hik_camera -- -j16 -l16
+[4.699s] Invoking command in '/home/zgj/mvs_ros_driver/build/hik_camera': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --install /home/zgj/mvs_ros_driver/build/hik_camera
+[4.705s] -- Install configuration: ""
+[4.706s] -- Execute custom install script
+[4.706s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/lib/hik_camera/hik_camera
+[4.706s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/config/config_path.yaml
+[4.706s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/launch/hik_camera.launch.py
+[4.707s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/ament_index/resource_index/package_run_dependencies/hik_camera
+[4.707s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/ament_index/resource_index/parent_prefix_path/hik_camera
+[4.707s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/environment/ament_prefix_path.sh
+[4.707s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/environment/ament_prefix_path.dsv
+[4.707s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/environment/path.sh
+[4.707s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/environment/path.dsv
+[4.707s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/local_setup.bash
+[4.707s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/local_setup.sh
+[4.708s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/local_setup.zsh
+[4.708s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/local_setup.dsv
+[4.708s] -- Symlinking: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/package.dsv
+[4.715s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/ament_index/resource_index/packages/hik_camera
+[4.715s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/cmake/hik_cameraConfig.cmake
+[4.715s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/cmake/hik_cameraConfig-version.cmake
+[4.715s] -- Up-to-date symlink: /home/zgj/mvs_ros_driver/install/hik_camera/share/hik_camera/package.xml
+[4.717s] Invoked command in '/home/zgj/mvs_ros_driver/build/hik_camera' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --install /home/zgj/mvs_ros_driver/build/hik_camera

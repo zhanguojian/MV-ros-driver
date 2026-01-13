@@ -1,0 +1,2 @@
+Invoking command in '/home/zgj/mvs_ros_driver/build/grab_trigger': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/grab_trigger -- -j16 -l16
+Invoked command in '/home/zgj/mvs_ros_driver/build/grab_trigger' returned '2': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/grab_trigger -- -j16 -l16
