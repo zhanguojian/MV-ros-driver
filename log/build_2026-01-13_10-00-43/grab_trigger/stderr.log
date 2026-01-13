@@ -1,0 +1,57 @@
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:182:2:[m[K [01;31m[Kerror: [m[Kstray ‘[01m[K`[m[K’ in program
+  182 | }[01;31m[K`[m[K
+      |  [01;31m[K^[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:41:33:[m[K [01;31m[Kerror: [m[K‘[01m[Kshared_ptr[m[K’ in ‘[01m[Kclass image_transport::Publisher[m[K’ does not name a type
+   41 |     image_transport::Publisher::[01;31m[Kshared_ptr[m[K pub_ = nullptr;
+      |                                 [01;31m[K^~~~~~~~~~[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:[m[K In constructor ‘[01m[KGrabTrigger::GrabTrigger(const string&)[m[K’:
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:24:75:[m[K [01;31m[Kerror: [m[Kclass ‘[01m[KGrabTrigger[m[K’ does not have any field named ‘[01m[Kconfig_path_[m[K’
+   24 |     GrabTrigger(const std::string & config_path) : Node("grab_trigger") , [01;31m[Kconfig_path_[m[K(config_path) {
+      |                                                                           [01;31m[K^~~~~~~~~~~~[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:[m[K At global scope:
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:52:14:[m[K [01;31m[Kerror: [m[Kexpected unqualified-id before ‘[01m[Kvoid[m[K’
+   52 | GrabTrigger::[01;31m[Kvoid[m[K init() {
+      |              [01;31m[K^~~~[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:105:14:[m[K [01;31m[Kerror: [m[Kexpected unqualified-id before ‘[01m[Kvoid[m[K’
+  105 | GrabTrigger::[01;31m[Kvoid[m[K setParameters( cv::FileStorage & fs) { //设置参数
+      |              [01;31m[K^~~~[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:184:14:[m[K [01;31m[Kerror: [m[Kexpected unqualified-id before ‘[01m[Kbool[m[K’
+  184 | GrabTrigger::[01;31m[Kbool[m[K initSharedMemory() {
+      |              [01;31m[K^~~~[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:201:15:[m[K [01;31m[Kerror: [m[Kexpected unqualified-id before ‘[01m[Kbool[m[K’
+  201 |  GrabTrigger::[01;31m[Kbool[m[K initCamera(std::string serial , int format_dex ,cv::FileStorage & fs) {
+      |               [01;31m[K^~~~[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:259:14:[m[K [01;31m[Kerror: [m[Kexpected unqualified-id before ‘[01m[Kvoid[m[K’
+  259 | GrabTrigger::[01;31m[Kvoid[m[K *WorkerThread(void *pUser) {
+      |              [01;31m[K^~~~[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:[m[K In function ‘[01m[Kint main(int, char**)[m[K’:
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:311:19:[m[K [01;31m[Kerror: [m[Kcould not convert ‘[01m[K((std::__shared_ptr_access<GrabTrigger, __gnu_cxx::_S_atomic, false, false>*)(& node))->std::__shared_ptr_access<GrabTrigger, __gnu_cxx::_S_atomic, false, false>::operator->()->GrabTrigger::init()[m[K’ from ‘[01m[Kvoid[m[K’ to ‘[01m[Kbool[m[K’
+  311 |     if(![01;31m[Knode->init()[m[K) {
+      |         [01;31m[K~~~~~~~~~~^~[m[K
+      |                   [01;31m[K|[m[K
+      |                   [01;31m[Kvoid[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:311:19:[m[K [01;31m[Kerror: [m[Kin argument to unary !
+In file included from [01m[K/usr/include/x86_64-linux-gnu/c++/11/bits/c++allocator.h:33[m[K,
+                 from [01m[K/usr/include/c++/11/bits/allocator.h:46[m[K,
+                 from [01m[K/usr/include/c++/11/memory:64[m[K,
+                 from [01m[K/opt/ros/humble/include/rclcpp/rclcpp/rclcpp.hpp:153[m[K,
+                 from [01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:3[m[K:
+/usr/include/c++/11/ext/new_allocator.h: In instantiation of ‘[01m[Kvoid __gnu_cxx::new_allocator<_Tp>::construct(_Up*, _Args&& ...) [with _Up = GrabTrigger; _Args = {}; _Tp = GrabTrigger][m[K’:
+[01m[K/usr/include/c++/11/bits/alloc_traits.h:516:17:[m[K   required from ‘[01m[Kstatic void std::allocator_traits<std::allocator<_Tp1> >::construct(std::allocator_traits<std::allocator<_Tp1> >::allocator_type&, _Up*, _Args&& ...) [with _Up = GrabTrigger; _Args = {}; _Tp = GrabTrigger; std::allocator_traits<std::allocator<_Tp1> >::allocator_type = std::allocator<GrabTrigger>][m[K’
+[01m[K/usr/include/c++/11/bits/shared_ptr_base.h:519:39:[m[K   required from ‘[01m[Kstd::_Sp_counted_ptr_inplace<_Tp, _Alloc, _Lp>::_Sp_counted_ptr_inplace(_Alloc, _Args&& ...) [with _Args = {}; _Tp = GrabTrigger; _Alloc = std::allocator<GrabTrigger>; __gnu_cxx::_Lock_policy _Lp = __gnu_cxx::_S_atomic][m[K’
+[01m[K/usr/include/c++/11/bits/shared_ptr_base.h:650:16:[m[K   required from ‘[01m[Kstd::__shared_count<_Lp>::__shared_count(_Tp*&, std::_Sp_alloc_shared_tag<_Alloc>, _Args&& ...) [with _Tp = GrabTrigger; _Alloc = std::allocator<GrabTrigger>; _Args = {}; __gnu_cxx::_Lock_policy _Lp = __gnu_cxx::_S_atomic][m[K’
+[01m[K/usr/include/c++/11/bits/shared_ptr_base.h:1342:14:[m[K   required from ‘[01m[Kstd::__shared_ptr<_Tp, _Lp>::__shared_ptr(std::_Sp_alloc_shared_tag<_Tp>, _Args&& ...) [with _Alloc = std::allocator<GrabTrigger>; _Args = {}; _Tp = GrabTrigger; __gnu_cxx::_Lock_policy _Lp = __gnu_cxx::_S_atomic][m[K’
+[01m[K/usr/include/c++/11/bits/shared_ptr.h:409:59:[m[K   required from ‘[01m[Kstd::shared_ptr<_Tp>::shared_ptr(std::_Sp_alloc_shared_tag<_Tp>, _Args&& ...) [with _Alloc = std::allocator<GrabTrigger>; _Args = {}; _Tp = GrabTrigger][m[K’
+[01m[K/usr/include/c++/11/bits/shared_ptr.h:862:14:[m[K   required from ‘[01m[Kstd::shared_ptr<_Tp> std::allocate_shared(const _Alloc&, _Args&& ...) [with _Tp = GrabTrigger; _Alloc = std::allocator<GrabTrigger>; _Args = {}][m[K’
+[01m[K/usr/include/c++/11/bits/shared_ptr.h:878:39:[m[K   required from ‘[01m[Kstd::shared_ptr<_Tp> std::make_shared(_Args&& ...) [with _Tp = GrabTrigger; _Args = {}][m[K’
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:310:46:[m[K   required from here
+[01m[K/usr/include/c++/11/ext/new_allocator.h:162:11:[m[K [01;31m[Kerror: [m[Kno matching function for call to ‘[01m[KGrabTrigger::GrabTrigger()[m[K’
+  162 |         { [01;31m[K::new((void *)__p) _Up(std::forward<_Args>(__args)...)[m[K; }
+      |           [01;31m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:24:5:[m[K [01;36m[Knote: [m[Kcandidate: ‘[01m[KGrabTrigger::GrabTrigger(const string&)[m[K’
+   24 |     [01;36m[KGrabTrigger[m[K(const std::string & config_path) : Node("grab_trigger") , config_path_(config_path) {
+      |     [01;36m[K^~~~~~~~~~~[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/grab__trigger.cpp:24:5:[m[K [01;36m[Knote: [m[K  candidate expects 1 argument, 0 provided
+gmake[2]: *** [CMakeFiles/grab_trigger.dir/build.make:76：CMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o] 错误 1
+gmake[1]: *** [CMakeFiles/Makefile2:137：CMakeFiles/grab_trigger.dir/all] 错误 2
+gmake: *** [Makefile:146：all] 错误 2

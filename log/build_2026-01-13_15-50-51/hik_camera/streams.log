@@ -1,0 +1,11 @@
+[0.010s] Invoking command in '/home/zgj/mvs_ros_driver/build/hik_camera': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/hik_camera -- -j16 -l16
+[0.047s] [35m[1mConsolidate compiler generated dependencies of target hik_camera[0m
+[0.063s] [ 50%] [32mBuilding CXX object CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o[0m
+[0.308s] [01m[K/home/zgj/mvs_ros_driver/src/ros2_mvs_driver/src/grab__trigger.cpp:6:10:[m[K [01;31m[Kfatal error: [m[Kcamera_info_manager/camera_info_manager.hpp: 没有那个文件或目录
+[0.308s]     6 | #include [01;31m[K<camera_info_manager/camera_info_manager.hpp>[m[K
+[0.308s]       |          [01;31m[K^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~[m[K
+[0.308s] compilation terminated.
+[0.315s] gmake[2]: *** [CMakeFiles/hik_camera.dir/build.make:76：CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o] 错误 1
+[0.315s] gmake[1]: *** [CMakeFiles/Makefile2:137：CMakeFiles/hik_camera.dir/all] 错误 2
+[0.316s] gmake: *** [Makefile:146：all] 错误 2
+[0.318s] Invoked command in '/home/zgj/mvs_ros_driver/build/hik_camera' returned '2': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/hik_camera -- -j16 -l16

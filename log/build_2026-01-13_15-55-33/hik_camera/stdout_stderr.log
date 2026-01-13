@@ -1,0 +1,15 @@
+[35m[1mConsolidate compiler generated dependencies of target hik_camera[0m
+[ 50%] [32mBuilding CXX object CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o[0m
+[01m[K/home/zgj/mvs_ros_driver/src/ros2_mvs_driver/src/grab__trigger.cpp:[m[K In member function ‘[01m[Kbool GrabTrigger::init()[m[K’:
+[01m[K/home/zgj/mvs_ros_driver/src/ros2_mvs_driver/src/grab__trigger.cpp:77:9:[m[K [01;31m[Kerror: [m[K‘[01m[Kcamera_info_msg[m[K’ was not declared in this scope; did you mean ‘[01m[Kcamera_info_pub[m[K’?
+   77 |         [01;31m[Kcamera_info_msg[m[K = camera_info_manager_->getCameraInfo();
+      |         [01;31m[K^~~~~~~~~~~~~~~[m[K
+      |         [32m[Kcamera_info_pub[m[K
+[01m[K/home/zgj/mvs_ros_driver/src/ros2_mvs_driver/src/grab__trigger.cpp:[m[K In member function ‘[01m[Kvoid GrabTrigger::WorkerThread()[m[K’:
+[01m[K/home/zgj/mvs_ros_driver/src/ros2_mvs_driver/src/grab__trigger.cpp:283:17:[m[K [01;31m[Kerror: [m[K‘[01m[Kcamera_info_msg[m[K’ was not declared in this scope; did you mean ‘[01m[Kcamera_info_pub[m[K’?
+  283 |                 [01;31m[Kcamera_info_msg[m[K.header = msg->header;
+      |                 [01;31m[K^~~~~~~~~~~~~~~[m[K
+      |                 [32m[Kcamera_info_pub[m[K
+gmake[2]: *** [CMakeFiles/hik_camera.dir/build.make:76：CMakeFiles/hik_camera.dir/src/grab__trigger.cpp.o] 错误 1
+gmake[1]: *** [CMakeFiles/Makefile2:137：CMakeFiles/hik_camera.dir/all] 错误 2
+gmake: *** [Makefile:146：all] 错误 2

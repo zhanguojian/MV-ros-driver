@@ -1,0 +1,2 @@
+Consolidate compiler generated dependencies of target grab_trigger
+[ 50%] Building CXX object CMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o

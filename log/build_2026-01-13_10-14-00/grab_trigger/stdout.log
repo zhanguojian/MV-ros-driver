@@ -1,0 +1,8 @@
+[35m[1mConsolidate compiler generated dependencies of target grab_trigger[0m
+[ 50%] [32mBuilding CXX object CMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o[0m
+[100%] [32m[1mLinking CXX executable grab_trigger[0m
+[100%] Built target grab_trigger
+-- Install configuration: ""
+-- Execute custom install script
+-- Symlinking: /home/zgj/mvs_ros_driver/install/grab_trigger/lib/grab_trigger/grab_trigger
+-- Symlinking: /home/zgj/mvs_ros_driver/install/grab_trigger/share/grab_trigger/config/config_path.yaml

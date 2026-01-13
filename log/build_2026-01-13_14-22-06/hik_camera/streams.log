@@ -1,0 +1,24 @@
+[0.010s] Invoking command in '/home/zgj/mvs_ros_driver/build/hik_camera': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/hik_camera -- -j16 -l16
+[0.031s] -- Found ament_cmake: 1.3.12 (/opt/ros/humble/share/ament_cmake/cmake)
+[0.141s] -- Override CMake install command with custom implementation using symlinks instead of copying resources
+[0.154s] -- Found cv_bridge: 3.2.1 (/opt/ros/humble/share/cv_bridge/cmake)
+[0.179s] -- Found rosidl_generator_c: 3.1.8 (/opt/ros/humble/share/rosidl_generator_c/cmake)
+[0.181s] -- Found rosidl_adapter: 3.1.8 (/opt/ros/humble/share/rosidl_adapter/cmake)
+[0.188s] -- Found rosidl_generator_cpp: 3.1.8 (/opt/ros/humble/share/rosidl_generator_cpp/cmake)
+[0.197s] -- Using all available rosidl_typesupport_c: rosidl_typesupport_fastrtps_c;rosidl_typesupport_introspection_c
+[0.209s] -- Using all available rosidl_typesupport_cpp: rosidl_typesupport_fastrtps_cpp;rosidl_typesupport_introspection_cpp
+[0.265s] -- Found image_transport: 3.1.12 (/opt/ros/humble/share/image_transport/cmake)
+[0.293s] -- Found rmw_implementation_cmake: 6.1.2 (/opt/ros/humble/share/rmw_implementation_cmake/cmake)
+[0.295s] -- Found rmw_fastrtps_cpp: 6.2.9 (/opt/ros/humble/share/rmw_fastrtps_cpp/cmake)
+[0.393s] -- Using RMW implementation 'rmw_fastrtps_cpp' as default
+[0.453s] [31mCMake Error at /opt/ros/humble/share/ament_cmake_target_dependencies/cmake/ament_target_dependencies.cmake:77 (message):
+[0.453s]   ament_target_dependencies() the passed package name 'camera_info_manager'
+[0.453s]   was not found before
+[0.453s] Call Stack (most recent call first):
+[0.453s]   CMakeLists.txt:46 (ament_target_dependencies)
+[0.453s] 
+[0.453s] [0m
+[0.453s] -- Configuring incomplete, errors occurred!
+[0.453s] See also "/home/zgj/mvs_ros_driver/build/hik_camera/CMakeFiles/CMakeOutput.log".
+[0.459s] gmake: *** [Makefile:308：cmake_check_build_system] 错误 1
+[0.461s] Invoked command in '/home/zgj/mvs_ros_driver/build/hik_camera' returned '2': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/hik_camera -- -j16 -l16

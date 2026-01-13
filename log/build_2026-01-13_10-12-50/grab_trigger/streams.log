@@ -1,0 +1,40 @@
+[0.009s] Invoking command in '/home/zgj/mvs_ros_driver/build/grab_trigger': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/grab_trigger -- -j16 -l16
+[0.054s] Consolidate compiler generated dependencies of target grab_trigger
+[0.067s] [ 50%] Building CXX object CMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o
+[3.090s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function ‘void GrabTrigger::setParameters(cv::FileStorage&)’:
+[3.090s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:103:64: error: conversion from ‘cv::FileNode’ to ‘unsigned int’ is ambiguous
+[3.090s]   103 |         unsigned int ExposureTimeLower = fs["ExposureTimeLower"];
+[3.090s]       |                                                                ^
+[3.091s] In file included from /usr/include/opencv4/opencv2/core.hpp:59,
+[3.091s]                  from /usr/include/opencv4/opencv2/core/core.hpp:48,
+[3.091s]                  from /opt/ros/humble/include/cv_bridge/cv_bridge/cv_bridge.h:43,
+[3.091s]                  from /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:4:
+[3.091s] /usr/include/opencv4/opencv2/core/persistence.hpp:575:5: note: candidate: ‘cv::FileNode::operator int() const’
+[3.091s]   575 |     operator int() const;
+[3.091s]       |     ^~~~~~~~
+[3.091s] /usr/include/opencv4/opencv2/core/persistence.hpp:577:5: note: candidate: ‘cv::FileNode::operator float() const’
+[3.091s]   577 |     operator float() const;
+[3.091s]       |     ^~~~~~~~
+[3.091s] /usr/include/opencv4/opencv2/core/persistence.hpp:579:5: note: candidate: ‘cv::FileNode::operator double() const’
+[3.091s]   579 |     operator double() const;
+[3.091s]       |     ^~~~~~~~
+[3.091s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:104:64: error: conversion from ‘cv::FileNode’ to ‘unsigned int’ is ambiguous
+[3.091s]   104 |         unsigned int ExposureTimeUpper = fs["ExposureTimeUpper"];
+[3.091s]       |                                                                ^
+[3.091s] In file included from /usr/include/opencv4/opencv2/core.hpp:59,
+[3.092s]                  from /usr/include/opencv4/opencv2/core/core.hpp:48,
+[3.092s]                  from /opt/ros/humble/include/cv_bridge/cv_bridge/cv_bridge.h:43,
+[3.092s]                  from /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:4:
+[3.092s] /usr/include/opencv4/opencv2/core/persistence.hpp:575:5: note: candidate: ‘cv::FileNode::operator int() const’
+[3.092s]   575 |     operator int() const;
+[3.092s]       |     ^~~~~~~~
+[3.092s] /usr/include/opencv4/opencv2/core/persistence.hpp:577:5: note: candidate: ‘cv::FileNode::operator float() const’
+[3.092s]   577 |     operator float() const;
+[3.092s]       |     ^~~~~~~~
+[3.092s] /usr/include/opencv4/opencv2/core/persistence.hpp:579:5: note: candidate: ‘cv::FileNode::operator double() const’
+[3.092s]   579 |     operator double() const;
+[3.092s]       |     ^~~~~~~~
+[4.321s] gmake[2]: *** [CMakeFiles/grab_trigger.dir/build.make:76：CMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o] 错误 1
+[4.321s] gmake[1]: *** [CMakeFiles/Makefile2:137：CMakeFiles/grab_trigger.dir/all] 错误 2
+[4.321s] gmake: *** [Makefile:146：all] 错误 2
+[4.323s] Invoked command in '/home/zgj/mvs_ros_driver/build/grab_trigger' returned '2': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/grab_trigger -- -j16 -l16

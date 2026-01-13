@@ -1,0 +1,43 @@
+[0.009s] Invoking command in '/home/zgj/mvs_ros_driver/build/grab_trigger': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/grab_trigger -- -j16 -l16
+[0.048s] Consolidate compiler generated dependencies of target grab_trigger
+[0.061s] [ 50%] Building CXX object CMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o
+[3.115s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function ‘void GrabTrigger::setParameters(cv::FileStorage&)’:
+[3.123s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:105:9: error: ‘MV_CC_SetExposureTimeLower’ was not declared in this scope; did you mean ‘MV_CC_SetAutoExposureTimeLower’?
+[3.123s]   105 |         MV_CC_SetExposureTimeLower(handle_, ExposureTimeLower);
+[3.123s]       |         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+[3.123s]       |         MV_CC_SetAutoExposureTimeLower
+[3.123s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:106:9: error: ‘MV_CC_SetExposureTimeUpper’ was not declared in this scope; did you mean ‘MV_CC_SetAutoExposureTimeUpper’?
+[3.123s]   106 |         MV_CC_SetExposureTimeUpper(handle_, ExposureTimeUpper);
+[3.123s]       |         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+[3.123s]       |         MV_CC_SetAutoExposureTimeUpper
+[3.133s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function ‘bool GrabTrigger::initCamera(std::string, int, cv::FileStorage&)’:
+[3.133s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:160:51: error: ‘MV_USB3_DEVICE’ was not declared in this scope; did you mean ‘MV_USB_DEVICE’?
+[3.133s]   160 |     int nRet = MV_CC_EnumDevices(MV_GIGE_DEVICE | MV_USB3_DEVICE, &device_list);
+[3.133s]       |                                                   ^~~~~~~~~~~~~~
+[3.133s]       |                                                   MV_USB_DEVICE
+[3.133s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:168:21: error: ‘MV_CC_DEVICE_INFO_LIST’ {aka ‘struct _MV_CC_DEVICE_INFO_LIST_’} has no member named ‘nDeviceCount’; did you mean ‘nDeviceNum’?
+[3.133s]   168 |     if (device_list.nDeviceCount > 0) {
+[3.133s]       |                     ^~~~~~~~~~~~
+[3.133s]       |                     nDeviceNum
+[3.133s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:173:54: error: ‘MV_CC_DEVICE_INFO_LIST’ {aka ‘struct _MV_CC_DEVICE_INFO_LIST_’} has no member named ‘nDeviceCount’; did you mean ‘nDeviceNum’?
+[3.134s]   173 |             for (unsigned int i = 0; i < device_list.nDeviceCount; i++) {
+[3.134s]       |                                                      ^~~~~~~~~~~~
+[3.134s]       |                                                      nDeviceNum
+[3.144s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp: In member function ‘void GrabTrigger::WorkerThread()’:
+[3.144s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:219:5: error: ‘MV_CC_INTVALUE’ was not declared in this scope; did you mean ‘MVCC_INTVALUE’?
+[3.144s]   219 |     MV_CC_INTVALUE stParam;
+[3.145s]       |     ^~~~~~~~~~~~~~
+[3.145s]       |     MVCC_INTVALUE
+[3.152s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:220:13: error: ‘stParam’ was not declared in this scope
+[3.152s]   220 |     memset(&stParam, 0, sizeof(MV_CC_INTVALUE));
+[3.152s]       |             ^~~~~~~
+[3.158s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:258:25: warning: comparison of integer expressions of different signedness: ‘int’ and ‘unsigned int’ [-Wsign-compare]
+[3.158s]   258 |         } else if (nRet != 0x80000007 && nRet != 0x80000107) {
+[3.158s]       |                    ~~~~~^~~~~~~~~~~~~
+[3.158s] /home/zgj/mvs_ros_driver/src/grab__trigger.cpp:258:47: warning: comparison of integer expressions of different signedness: ‘int’ and ‘unsigned int’ [-Wsign-compare]
+[3.158s]   258 |         } else if (nRet != 0x80000007 && nRet != 0x80000107) {
+[3.158s]       |                                          ~~~~~^~~~~~~~~~~~~
+[4.445s] gmake[2]: *** [CMakeFiles/grab_trigger.dir/build.make:76：CMakeFiles/grab_trigger.dir/src/grab__trigger.cpp.o] 错误 1
+[4.445s] gmake[1]: *** [CMakeFiles/Makefile2:137：CMakeFiles/grab_trigger.dir/all] 错误 2
+[4.445s] gmake: *** [Makefile:146：all] 错误 2
+[4.448s] Invoked command in '/home/zgj/mvs_ros_driver/build/grab_trigger' returned '2': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/grab_trigger -- -j16 -l16
