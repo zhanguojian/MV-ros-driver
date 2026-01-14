@@ -84,7 +84,24 @@ bool HikCameraNode::initCamera()
 
     declareParameters(); // 声明参数
 
-    MV_CC_StartGrabbing(camera_handle_); // 开始采集图像
+    int nRet = MV_CC_SetEnumValue(camera_handle_, "PTPEnable", 1); 
+    if (nRet == MV_OK) {
+        RCLCPP_INFO(this->get_logger(), "PTP enabled successfully");
+        
+        // 检查PTP状态
+        MVCC_ENUMVALUE ptp_status;
+        nRet = MV_CC_GetEnumValue(camera_handle_, "PTPStatus", &ptp_status);
+        if (nRet == MV_OK) {
+            RCLCPP_INFO(this->get_logger(), "PTP Status: %d", ptp_status.nCurValue);
+        } else {
+            RCLCPP_WARN(this->get_logger(), "Failed to get PTP Status: 0x%x", nRet);
+        }
+    } else {
+        RCLCPP_WARN(this->get_logger(), "Failed to enable PTP: 0x%x", nRet);
+    }
+    
+    MV_CC_StartGrabbing(camera_handle_);
+    // ..
 
     // Load camera info
     camera_name_ = this->declare_parameter("camera_name", "hik_camera"); // 相机名称
@@ -103,7 +120,8 @@ bool HikCameraNode::initCamera()
 
     capture_thread_ = std::thread([this]() -> void {
         MV_FRAME_OUT out_frame;
-
+        int nRet ;
+        
         image_msg_.encoding = "rgb8"; // 设置编码
         image_msg_.header.frame_id = "camera_optical_frame"; // 设置帧ID
 
@@ -121,7 +139,13 @@ bool HikCameraNode::initCamera()
                 // 设置源像素类型
                 MV_CC_ConvertPixelType(camera_handle_, &convert_param_); // 转换像素类型
 
-                image_msg_.header.stamp = this->now(); // 设置时间戳
+
+                uint64_t dev_timestamp = ((uint64_t)out_frame.stFrameInfo.nDevTimeStampHigh << 32) | 
+                         out_frame.stFrameInfo.nDevTimeStampLow;
+                image_msg_.header.stamp = rclcpp::Time(dev_timestamp * 1000, RCL_ROS_TIME);
+
+                // image_msg_.header.stamp = this->now(); // 设置时间戳
+                // image_msg_.header.stamp = rclcpp::Time(out_frame.stFrameTimeStamp / 1e6, RCL_ROS_TIME);
                 image_msg_.height = out_frame.stFrameInfo.nHeight; // 设置高度
                 image_msg_.width = out_frame.stFrameInfo.nWidth; // 设置宽度
                 image_msg_.step = out_frame.stFrameInfo.nWidth * 3; // 设置步长
@@ -129,6 +153,8 @@ bool HikCameraNode::initCamera()
 
                 camera_info_msg_.header = image_msg_.header; // 设置相机信息头
                 camera_pub_.publish(image_msg_, camera_info_msg_); // 发布图像
+
+
 
                 MV_CC_FreeImageBuffer(camera_handle_, &out_frame); // 释放图像缓冲区
                 fail_conut_ = 0;
@@ -192,7 +218,7 @@ void HikCameraNode::declareParameters()
         RCLCPP_INFO(this->get_logger(), "Gain: %f", gain); // 打印增益
         RCLCPP_INFO(this->get_logger(), "Gain mode: off");
     } else if (gain_mode == 1) {
-        
+
         MV_CC_SetGainMode(camera_handle_, 1);
         RCLCPP_INFO(this->get_logger(), "Gain mode: once");
 
