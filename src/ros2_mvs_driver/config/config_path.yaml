@@ -3,10 +3,10 @@
 #--------------------------------------------------------------------------------------------
 # Camera Parameters. Adjust them!
 #--------------------------------------------------------------------------------------------
-SerialNumber: "DA6579626" # Not needed for single camera. Specify serial number for multiple cameras. 
+serial_number: "DA6579626" # Not needed for single camera. Specify serial number for multiple cameras. 
 TopicName: "/hik_camera/image"
 
-TriggerEnable: 0 # 0 stands for Off, 1 stands for On
+trigger_enable: 0 # 0 stands for Off, 1 stands for On
 
 ExposureAutoMode: 0 # 0 stands for Off, 1 stands for Once, 2 stands for Continues
 ExposureTime: 30000 # us
@@ -24,4 +24,4 @@ Gamma: 0.7  # min: 0   max: 17.0166
 GammaSelector: 1 # 0 stands for user, 1 stands for sRGB
 # GammaEnable: 1
 
-PixelFormat: 0 # 0: RGB8, 1: BayerRG8, 2: BayerRG12Packed, 3: BayerGB12Packed, 4: BayerGB8
+pixelformat: 0 # 0: RGB8, 1: BayerRG8, 2: BayerRG12Packed, 3: BayerGB12Packed, 4: BayerGB8
