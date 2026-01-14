@@ -1,0 +1,81 @@
+hik_camera:
+  ros__parameters:
+    # 相机名称，需要与标定文件中的 camera_name 一致
+    camera_name: hik_camera
+    
+    # 核心色彩参数
+    # ------------------------------------------------------------------
+    # 1. 像素格式：MV-CU013-A0UC 通常使用 BayerRG8
+    #   # 相机序列号（留空默认设置为第一个相机）
+    serial_number: DA6579626
+#   # 相机内参文件 package://my_cameras/calibrations/${NAME}.yaml
+    cam_info_url: package://hik_camera/config/camera_info.yaml
+#   # 帧率
+    # 曝光时间（微秒），增大这个值图像会变亮，但帧率会下降
+    # 建议范围：5000-50000（5ms-50ms）
+#   # 自动曝光
+#   # 0:Off
+#      Exposure: 0
+#   # 曝光时间 ≥0.0 ，单位 us
+#      Exposure_time: 15000
+#   # 曝光时间上限
+#      ExposureTimeUp: 20000
+#   # 曝光时间下限
+#      ExposureTimeLow: 100
+#   # 程序控制曝光，仅当自动曝光设为手动时启用
+#      Exposure_control: true
+    Exposure_Auto: 0
+    exposure_time: 15000
+    
+    # 增益，如果曝光到上限还是暗，尝试提高增益
+    # 自动增益
+#   # 0:Off
+#   # 1
+#   # 2:Continuous
+    gain_mode: 0
+#   # 增益值 ≥0.0 ，单位 dB
+
+    # 建议范围：0.0-15.0
+    gain: 5.0
+  #   -----------------------------------------------
+    frame_rate: 30.0
+
+    use_sensor_data_qos: false
+
+#   # 触发模式
+    trigger: 0
+#   # 触发源
+#   # 0:Line0
+#   # 1:Line1
+#   # 2:Line2
+#   # 3.Line3
+#   # 4:Counter0
+    trigger_source: 7
+#   # 8:FrequencyConverter
+#      Tigger_line: 2
+#   # 触发上升沿、下降沿、高电平、低电平等
+#   # 0:RisingEdge
+#   # 1:FallingEdge
+#   # 2:LevelHigh
+#   # 3:LevelLow
+#      Trigger_action: 0
+#   # 触发延时 ≥0.0 ，单位 us
+#      Trigger_delay: 0.0
+
+
+#   # 数字偏移使能
+#      Digital_shift_mode: true
+#   # 数字偏移调节 ≥ 0.0 
+#      Digital_shift: 3.0
+#   # 亮度 0 <= L <= 255
+#      brightneess: 80
+
+#   # Gamma 使能
+#      GammaEnable: false
+#   # 伽马调节
+#      Gamma_value: 1.0
+#   # Gamma 选择
+#   # 1:User
+#   # 2:sRGB
+#      Gamma_selector: 1
+
