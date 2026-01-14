@@ -1,4 +1,0 @@
-Invoking command in '/home/zgj/mvs_ros_driver/build/hik_camera': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake /home/zgj/mvs_ros_driver/src/ros2_mvs_driver -DCMAKE_INSTALL_PREFIX=/home/zgj/mvs_ros_driver/install/hik_camera
-Invoked command in '/home/zgj/mvs_ros_driver/build/hik_camera' returned '0': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake /home/zgj/mvs_ros_driver/src/ros2_mvs_driver -DCMAKE_INSTALL_PREFIX=/home/zgj/mvs_ros_driver/install/hik_camera
-Invoking command in '/home/zgj/mvs_ros_driver/build/hik_camera': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/hik_camera -- -j16 -l16
-Invoked command in '/home/zgj/mvs_ros_driver/build/hik_camera' returned '2': CMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH}:/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/hik_camera -- -j16 -l16

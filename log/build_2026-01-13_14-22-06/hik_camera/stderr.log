@@ -1,8 +1,0 @@
-[31mCMake Error at /opt/ros/humble/share/ament_cmake_target_dependencies/cmake/ament_target_dependencies.cmake:77 (message):
-  ament_target_dependencies() the passed package name 'camera_info_manager'
-  was not found before
-Call Stack (most recent call first):
-  CMakeLists.txt:46 (ament_target_dependencies)
-
-[0m
-gmake: *** [Makefile:308：cmake_check_build_system] 错误 1

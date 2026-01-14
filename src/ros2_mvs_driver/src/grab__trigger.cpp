@@ -1,19 +1,19 @@
 #include "MvCameraControl.h"
-#include <cstdint>
-#include <rclcpp/rclcpp.hpp>
-#include <cv_bridge/cv_bridge.h>
-#include <image_transport/image_transport.hpp>
 #include <camera_info_manager/camera_info_manager.hpp>
-#include <sensor_msgs/msg/image.hpp>
-#include <std_msgs/msg/header.hpp>
-#include <opencv2/opencv.hpp>
-#include <sys/mman.h>
+#include <cstdint>
+#include <cv_bridge/cv_bridge.h>
 #include <fcntl.h>
-#include <unistd.h>
-#include <thread>
-#include <vector>
+#include <image_transport/image_transport.hpp>
 #include <memory>
+#include <opencv2/opencv.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/image.hpp>
 #include <signal.h>
+#include <std_msgs/msg/header.hpp>
+#include <sys/mman.h>
+#include <thread>
+#include <unistd.h>
+#include <vector>
 
 struct time_stamp {
     uint64_t sec;
@@ -22,7 +22,10 @@ struct time_stamp {
 
 class GrabTrigger : public rclcpp::Node {
 public:
-    GrabTrigger(const std::string & config_path) : Node("grab_trigger"), config_path_(config_path) {
+    GrabTrigger(const std::string& config_path)
+        : Node("grab_trigger")
+        , config_path_(config_path)
+    {
         RCLCPP_INFO(this->get_logger(), "Grab Trigger node initialized");
     }
 
@@ -30,13 +33,13 @@ public:
     ~GrabTrigger();
 
 private:
-    void setParameters(cv::FileStorage & fs);
+    void setParameters(cv::FileStorage& fs);
     bool initSharedMemory();
-    bool initCamera(std::string serial, int format_idx, cv::FileStorage & fs);
+    bool initCamera(std::string serial, int format_idx, cv::FileStorage& fs);
     void WorkerThread();
 
     std::string config_path_;
-    void *handle_ = nullptr;
+    void* handle_ = nullptr;
     image_transport::Publisher pub_;
     rclcpp::Publisher<sensor_msgs::msg::CameraInfo>::SharedPtr camera_info_pub;
     std::unique_ptr<camera_info_manager::CameraInfoManager> camera_info_manager_;
@@ -45,10 +48,11 @@ private:
     bool exit_flag_ = false;
     float image_scale_ = 1.0;
     int trigger_enable_ = 0;
-    time_stamp *pointt_ = (time_stamp *)MAP_FAILED;
+    time_stamp* pointt_ = (time_stamp*)MAP_FAILED;
 };
 
-bool GrabTrigger::init() {
+bool GrabTrigger::init()
+{
     if (config_path_.empty()) {
         RCLCPP_ERROR(this->get_logger(), "config_path is empty");
         return false;
@@ -59,8 +63,7 @@ bool GrabTrigger::init() {
         RCLCPP_ERROR(this->get_logger(), "Failed to open config file: %s", config_path_.c_str());
         return false;
     }
-   
-    
+
     std::string TopicName;
     std::string pub_topic;
     fs["TopicName"] >> pub_topic;
@@ -70,7 +73,7 @@ bool GrabTrigger::init() {
     fs["serial_number"] >> serial_number;
     int pixel_format_idx;
     fs["pixelformat"] >> pixel_format_idx;
-    
+
     std::string camera_info_url = this->declare_parameter("camera_info_url", "package://hik_camera/config/config.yaml");
     camera_info_manager_ = std::make_unique<camera_info_manager::CameraInfoManager>(this, "hik_camera");
     if (camera_info_manager_->validateURL(camera_info_url)) {
@@ -81,7 +84,7 @@ bool GrabTrigger::init() {
     }
 
     std::string camera_info_topic = pub_topic + "/camera_info";
-                             
+
     camera_info_pub = this->create_publisher<sensor_msgs::msg::CameraInfo>(camera_info_topic, 10);
     RCLCPP_INFO(this->get_logger(), "Created camera info publisher: %s", camera_info_topic.c_str());
 
@@ -100,7 +103,8 @@ bool GrabTrigger::init() {
     return true;
 }
 
-GrabTrigger::~GrabTrigger() {
+GrabTrigger::~GrabTrigger()
+{
     exit_flag_ = true;
     if (capture_thread_.joinable()) {
         capture_thread_.join();
@@ -112,11 +116,12 @@ GrabTrigger::~GrabTrigger() {
     }
     if (pointt_ != MAP_FAILED) {
         munmap(pointt_, sizeof(time_stamp));
-        pointt_ = (time_stamp *)MAP_FAILED;
+        pointt_ = (time_stamp*)MAP_FAILED;
     }
 }
 
-void GrabTrigger::setParameters(cv::FileStorage & fs) {
+void GrabTrigger::setParameters(cv::FileStorage& fs)
+{
     int ExposureAutoMode;
     fs["ExposureAutoMode"] >> ExposureAutoMode;
     MV_CC_SetExposureAutoMode(handle_, ExposureAutoMode);
@@ -163,27 +168,40 @@ void GrabTrigger::setParameters(cv::FileStorage & fs) {
     RCLCPP_INFO(this->get_logger(), "Set TriggerMode: %s", trigger_enable_ ? "ON" : "OFF");
 }
 
-bool GrabTrigger::initSharedMemory() {
-    const char *user_name = getlogin();
-    if (!user_name) user_name = getenv("USER");
-    std::string shared_path = "/home/" + std::string(user_name ? user_name : "root") + "/timeshare";
-    int shm_fd = shm_open(shared_path.c_str(), O_RDWR, 0666);
-    if (shm_fd != -1) {
-        pointt_ = (time_stamp *)mmap(nullptr, sizeof(time_stamp), PROT_READ, MAP_SHARED, shm_fd, 0);
-        close(shm_fd);
-        if (pointt_ == MAP_FAILED) {
-            RCLCPP_ERROR(this->get_logger(), "Failed to mmap shared memory");
-            return false;
-        }
-        return true;
-    } else {
-        RCLCPP_WARN(this->get_logger(), "Failed to open shared memory: %s", shared_path.c_str());
-        pointt_ = (time_stamp *)MAP_FAILED;
+bool GrabTrigger::initSharedMemory()
+{
+    // 1. 获取共享内存名称参数（返回 std::string 以保证兼容性）
+    std::string shm_name = this->declare_parameter("shm_name", "/timeshare");
+
+    // 2. 尝试打开共享内存（使用 .c_str() 转换，并改为只读模式 O_RDONLY）
+    int shm_fd = shm_open(shm_name.c_str(), O_RDONLY, 0666);
+    if (shm_fd == -1) {
+        RCLCPP_WARN(this->get_logger(), "无法打开共享内存 '%s': %s. 如果不使用硬件触发高精度时间戳，可忽略此警告。",
+            shm_name.c_str(), strerror(errno));
+        pointt_ = (time_stamp*)MAP_FAILED;
         return false;
     }
+
+    // 3. 映射共享内存到进程空间
+    void* ptr = mmap(nullptr, sizeof(time_stamp), PROT_READ, MAP_SHARED, shm_fd, 0);
+
+    // 映射完成后即可关闭文件描述符
+    close(shm_fd);
+
+    if (ptr == MAP_FAILED) {
+        RCLCPP_ERROR(this->get_logger(), "共享内存 mmap 失败: %s", strerror(errno));
+        pointt_ = (time_stamp*)MAP_FAILED;
+        return false;
+    }
+
+    // 4. 成功后赋值给类成员
+    pointt_ = static_cast<time_stamp*>(ptr);
+    RCLCPP_INFO(this->get_logger(), "成功连接到共享内存: %s", shm_name.c_str());
+    return true;
 }
 
-bool GrabTrigger::initCamera(std::string serial, int format_idx, cv::FileStorage & fs) {
+bool GrabTrigger::initCamera(std::string serial, int format_idx, cv::FileStorage& fs)
+{
     MV_CC_DEVICE_INFO_LIST device_list;
     memset(&device_list, 0, sizeof(MV_CC_DEVICE_INFO_LIST));
 
@@ -245,7 +263,8 @@ bool GrabTrigger::initCamera(std::string serial, int format_idx, cv::FileStorage
     return true;
 }
 
-void GrabTrigger::WorkerThread() {
+void GrabTrigger::WorkerThread()
+{
     MVCC_INTVALUE stParam;
     memset(&stParam, 0, sizeof(MVCC_INTVALUE));
     MV_CC_GetIntValue(handle_, "PayloadSize", &stParam);
@@ -263,8 +282,9 @@ void GrabTrigger::WorkerThread() {
     while (!exit_flag_ && rclcpp::ok()) {
         int nRet = MV_CC_GetOneFrameTimeout(handle_, pData.data(), data_size, &stInfo, 1000);
         if (nRet == MV_OK) {
-            rclcpp::Time stamp = (trigger_enable_ && pointt_ != MAP_FAILED && pointt_->nsec != 0) 
-                                 ? rclcpp::Time(pointt_->sec, pointt_->nsec) : this->now();
+            rclcpp::Time stamp = (trigger_enable_ && pointt_ != MAP_FAILED && pointt_->nsec != 0)
+                ? rclcpp::Time(pointt_->sec, pointt_->nsec)
+                : this->now();
 
             stConvert.nWidth = stInfo.nWidth;
             stConvert.nHeight = stInfo.nHeight;
@@ -274,28 +294,29 @@ void GrabTrigger::WorkerThread() {
             stConvert.enDstPixelType = PixelType_Gvsp_BGR8_Packed;
             stConvert.pDstBuffer = pBGR.data();
             stConvert.nDstBufferSize = data_size * 3;
-            
+
             if (MV_CC_ConvertPixelType(handle_, &stConvert) == MV_OK) {
                 cv::Mat img(stInfo.nHeight, stInfo.nWidth, CV_8UC3, pBGR.data());
                 if (image_scale_ > 0.0 && image_scale_ != 1.0) {
                     cv::resize(img, img, cv::Size(), image_scale_, image_scale_);
                 }
                 auto msg = cv_bridge::CvImage(std_msgs::msg::Header(), "bgr8", img).toImageMsg();
-                camera_info_msg.header = msg->header;           
+                camera_info_msg.header = msg->header;
                 msg->header.stamp = stamp;
                 msg->header.frame_id = "camera_link";
                 pub_.publish(*msg);
                 camera_info_pub->publish(camera_info_msg);
             }
         } else if ((unsigned int)nRet != MV_E_NODATA && (unsigned int)nRet != MV_E_GC_TIMEOUT) {
-             RCLCPP_DEBUG(this->get_logger(), "GetOneFrameTimeout failed: nRet [0x%x]", nRet);
+            RCLCPP_DEBUG(this->get_logger(), "GetOneFrameTimeout failed: nRet [0x%x]", nRet);
         }
     }
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv)
+{
     rclcpp::init(argc, argv);
-    
+
     // Default config path, can be overridden by parameters if needed
     std::string config_path = argv[1];
     RCLCPP_INFO(rclcpp::get_logger("hik_camera"), "Config path: %s", config_path.c_str());
@@ -304,7 +325,7 @@ int main(int argc, char **argv) {
         RCLCPP_ERROR(node->get_logger(), "Node initialization failed");
         return -1;
     }
-    
+
     rclcpp::spin(node);
     rclcpp::shutdown();
     return 0;

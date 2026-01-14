@@ -1,6 +1,0 @@
-Invoking command in '/home/zgj/mvs_ros_driver/build/grab_trigger': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake /home/zgj/mvs_ros_driver/src/ros2_mvs_driver -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/zgj/mvs_ros_driver/install/grab_trigger
-Invoked command in '/home/zgj/mvs_ros_driver/build/grab_trigger' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake /home/zgj/mvs_ros_driver/src/ros2_mvs_driver -DAMENT_CMAKE_SYMLINK_INSTALL=1 -DCMAKE_INSTALL_PREFIX=/home/zgj/mvs_ros_driver/install/grab_trigger
-Invoking command in '/home/zgj/mvs_ros_driver/build/grab_trigger': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/grab_trigger -- -j16 -l16
-Invoked command in '/home/zgj/mvs_ros_driver/build/grab_trigger' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake --build /home/zgj/mvs_ros_driver/build/grab_trigger -- -j16 -l16
-Invoking command in '/home/zgj/mvs_ros_driver/build/grab_trigger': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake --install /home/zgj/mvs_ros_driver/build/grab_trigger
-Invoked command in '/home/zgj/mvs_ros_driver/build/grab_trigger' returned '0': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake --install /home/zgj/mvs_ros_driver/build/grab_trigger

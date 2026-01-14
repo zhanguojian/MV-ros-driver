@@ -1,1 +1,0 @@
-/home/zgj/mvs_ros_driver/build/hik_camera/ament_cmake_core/hik_cameraConfig.cmake
