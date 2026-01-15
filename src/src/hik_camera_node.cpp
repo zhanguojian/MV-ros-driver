@@ -274,11 +274,7 @@ void HikCameraNode::declareParameters()
 
     } else if (trigger_mode == 1) {
         MV_CC_SetTriggerMode(camera_handle_, 1);
-<<<<<<< HEAD
         RCLCPP_INFO(this->get_logger(), "Trigger mode: on (trigger)");
-=======
-        RCLCPP_INFO(this->get_logger(), "Trigger mode: on");
->>>>>>> e4e22aa82530a35482f6b985eeebdd169b9b199f
         auto h_value = this->declare_parameter("trigger_source", 0);
         if (h_value == 0) 
         {
@@ -319,11 +315,9 @@ void HikCameraNode::declareParameters()
 <<<<<<< HEAD
 }
 
-=======
 
 
-}
->>>>>>> e4e22aa82530a35482f6b985eeebdd169b9b199f
+
 // namespace hik_camera
 
 #include "rclcpp_components/register_node_macro.hpp"
