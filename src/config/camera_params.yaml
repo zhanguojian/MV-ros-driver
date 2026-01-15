@@ -43,7 +43,7 @@ hik_camera:
     use_sensor_data_qos: false
 
 #   # 触发模式
-    trigger: 0
+    trigger_mode: 1
 #   # 触发源
 #   # 0:Line0
 #   # 1:Line1

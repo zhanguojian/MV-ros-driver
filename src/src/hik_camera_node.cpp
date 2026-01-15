@@ -196,19 +196,19 @@ void HikCameraNode::declareParameters()
         MV_CC_SetGainMode(camera_handle_, 1);
         RCLCPP_INFO(this->get_logger(), "Gain mode: once");
 
-
+    }
     // Trigger mode
-    param_desc.description = "trigger mode";
-
+    param_desc.description = "trigger_mode";
+    
     auto trigger_mode = this->declare_parameter("trigger_mode", 0);
-
+    RCLCPP_INFO(this->get_logger(), "Trigger mode: %ld", trigger_mode);
     if (trigger_mode == 0) {
-
         MV_CC_SetTriggerMode(camera_handle_, 0);
-        RCLCPP_INFO(this->get_logger(), "Trigger mode: off (continuous)");
+        RCLCPP_INFO(this->get_logger(), "Trigger mode: off");
 
     } else if (trigger_mode == 1) {
-       
+        MV_CC_SetTriggerMode(camera_handle_, 1);
+        RCLCPP_INFO(this->get_logger(), "Trigger mode: on");
         auto h_value = this->declare_parameter("trigger_source", 0);
         if (h_value == 0) 
         {
@@ -245,25 +245,10 @@ void HikCameraNode::declareParameters()
         RCLCPP_ERROR(this->get_logger(), "Trigger source: Invalid");
     }
 }
-}
-// rcl_interfaces::msg::SetParametersResult HikCameraNode::parametersCallback(
-//     const std::vector<rclcpp::Parameter>& parameters)
-// {
-//     rcl_interfaces::msg::SetParametersResult result;
-//     result.successful = true;
-//     for (const auto& parameter : parameters) {
-//         if (parameter.get_name() == "gain") {
-//             nRet = MV_CC_SetFloatValue(camera_handle_, "Gain", parameter.as_double());
-//             if (nRet != MV_OK) {
-//                 result.successful = false;
-//                 result.reason = "Failed to set gain";
-//             }
-//         }
-//     }
-//     return result;
-// }
 
-}// namespace hik_camera
+
+}
+// namespace hik_camera
 
 #include "rclcpp_components/register_node_macro.hpp"
 
