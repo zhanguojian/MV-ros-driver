@@ -98,53 +98,119 @@ bool HikCameraNode::initCamera()
         RCLCPP_WARN(this->get_logger(), "Invalid camera info URL: %s", camera_info_url.c_str()); // 打印错误信息
     }
 
-    // params_callback_handle_ = this->add_on_set_parameters_callback( // 添加参数回调句柄
-    //     std::bind(&HikCameraNode::parametersCallback, this, std::placeholders::_1));
 
+
+    // 获取触发模式参数
     capture_thread_ = std::thread([this]() -> void {
         MV_FRAME_OUT out_frame;
-
-        image_msg_.encoding = "rgb8"; // 设置编码
-        image_msg_.header.frame_id = "camera_optical_frame"; // 设置帧ID
-
-        RCLCPP_INFO(this->get_logger(), "Publishing image!"); // 打印日志
-
+    
+        image_msg_.encoding = "rgb8";
+        image_msg_.header.frame_id = "camera_optical_frame";
+    
+        RCLCPP_INFO(this->get_logger(), "Publishing image!");
+    
+        // 获取触发模式参数
+        auto trigger_mode = this->get_parameter("trigger_mode").as_int();
+        auto trigger_source = this->get_parameter("trigger_source").as_int();
+        bool is_software_trigger = (trigger_mode == 1 && trigger_source == 7);
+    
         while (rclcpp::ok()) {
-            nRet = MV_CC_GetImageBuffer(camera_handle_, &out_frame, 1000); // 获取图像缓冲区
+            // 如果是软件触发模式，先执行软触发
+            if (is_software_trigger) {
+                nRet = MV_CC_TriggerSoftwareExecute(camera_handle_);
+                RCLCPP_INFO(this->get_logger(), "Software trigger executed!");
+                if (nRet != MV_OK) {
+                    RCLCPP_WARN(this->get_logger(), "Software trigger failed! nRet: [%x]", nRet);
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    continue;
+                }
+                // 等待图像准备好（通常需要几毫秒）
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+    
+            nRet = MV_CC_GetImageBuffer(camera_handle_, &out_frame, 1000);
             if (MV_OK == nRet) {
-                convert_param_.pDstBuffer = image_msg_.data.data(); // 设置目标缓冲区
-                convert_param_.nDstBufferSize = image_msg_.data.size(); // 设置目标缓冲区大小
-                convert_param_.pSrcData = out_frame.pBufAddr; // 设置源缓冲区
-                convert_param_.nSrcDataLen = out_frame.stFrameInfo.nFrameLen; // 设置源缓冲区大小
+                convert_param_.pDstBuffer = image_msg_.data.data();
+                convert_param_.nDstBufferSize = image_msg_.data.size();
+                convert_param_.pSrcData = out_frame.pBufAddr;
+                convert_param_.nSrcDataLen = out_frame.stFrameInfo.nFrameLen;
                 convert_param_.enSrcPixelType = out_frame.stFrameInfo.enPixelType;
-
-                // 设置源像素类型
-                MV_CC_ConvertPixelType(camera_handle_, &convert_param_); // 转换像素类型
-
-                image_msg_.header.stamp = this->now(); // 设置时间戳
-                image_msg_.height = out_frame.stFrameInfo.nHeight; // 设置高度
-                image_msg_.width = out_frame.stFrameInfo.nWidth; // 设置宽度
-                image_msg_.step = out_frame.stFrameInfo.nWidth * 3; // 设置步长
-                image_msg_.data.resize(image_msg_.width * image_msg_.height * 3); // 设置数据大小
-
-                camera_info_msg_.header = image_msg_.header; // 设置相机信息头
-                camera_pub_.publish(image_msg_, camera_info_msg_); // 发布图像
-
-                MV_CC_FreeImageBuffer(camera_handle_, &out_frame); // 释放图像缓冲区
+    
+                MV_CC_ConvertPixelType(camera_handle_, &convert_param_);
+    
+                image_msg_.header.stamp = this->now();
+                image_msg_.height = out_frame.stFrameInfo.nHeight;
+                image_msg_.width = out_frame.stFrameInfo.nWidth;
+                image_msg_.step = out_frame.stFrameInfo.nWidth * 3;
+                image_msg_.data.resize(image_msg_.width * image_msg_.height * 3);
+    
+                camera_info_msg_.header = image_msg_.header;
+                camera_pub_.publish(image_msg_, camera_info_msg_);
+    
+                MV_CC_FreeImageBuffer(camera_handle_, &out_frame);
                 fail_conut_ = 0;
             } else {
-                RCLCPP_WARN(this->get_logger(), "Get buffer failed! nRet: [%x]", nRet); // 打印错误信息
-                MV_CC_StopGrabbing(camera_handle_); // 停止采集图像
-                MV_CC_StartGrabbing(camera_handle_); // 开始采集图像
-                fail_conut_++; // 失败次数加1
+                RCLCPP_WARN(this->get_logger(), "Get buffer failed! nRet: [%x]", nRet);
+                MV_CC_StopGrabbing(camera_handle_);
+                MV_CC_StartGrabbing(camera_handle_);
+                fail_conut_++;
             }
-
+    
             if (fail_conut_ > 5) {
-                RCLCPP_FATAL(this->get_logger(), "Camera failed!"); // 打印错误信息
-                rclcpp::shutdown(); // 关闭节点
+                RCLCPP_FATAL(this->get_logger(), "Camera failed!");
+                rclcpp::shutdown();
+            }
+    
+            // 如果是软件触发模式，可以控制触发频率（例如 10Hz）
+            if (is_software_trigger) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(100)); // 10Hz
             }
         }
     });
+    // capture_thread_ = std::thread([this]() -> void {
+    //     MV_FRAME_OUT out_frame;
+
+    //     image_msg_.encoding = "rgb8"; // 设置编码
+    //     image_msg_.header.frame_id = "camera_optical_frame"; // 设置帧ID
+
+    //     RCLCPP_INFO(this->get_logger(), "Publishing image!"); // 打印日志
+
+    //     while (rclcpp::ok()) {
+    //         nRet = MV_CC_GetImageBuffer(camera_handle_, &out_frame, 1000); // 获取图像缓冲区
+    //         if (MV_OK == nRet) {
+    //             convert_param_.pDstBuffer = image_msg_.data.data(); // 设置目标缓冲区
+    //             convert_param_.nDstBufferSize = image_msg_.data.size(); // 设置目标缓冲区大小
+    //             convert_param_.pSrcData = out_frame.pBufAddr; // 设置源缓冲区
+    //             convert_param_.nSrcDataLen = out_frame.stFrameInfo.nFrameLen; // 设置源缓冲区大小
+    //             convert_param_.enSrcPixelType = out_frame.stFrameInfo.enPixelType;
+
+    //             // 设置源像素类型
+    //             MV_CC_ConvertPixelType(camera_handle_, &convert_param_); // 转换像素类型
+
+    //             image_msg_.header.stamp = this->now(); // 设置时间戳
+    //             image_msg_.height = out_frame.stFrameInfo.nHeight; // 设置高度
+    //             image_msg_.width = out_frame.stFrameInfo.nWidth; // 设置宽度
+    //             image_msg_.step = out_frame.stFrameInfo.nWidth * 3; // 设置步长
+    //             image_msg_.data.resize(image_msg_.width * image_msg_.height * 3); // 设置数据大小
+
+    //             camera_info_msg_.header = image_msg_.header; // 设置相机信息头
+    //             camera_pub_.publish(image_msg_, camera_info_msg_); // 发布图像
+
+    //             MV_CC_FreeImageBuffer(camera_handle_, &out_frame); // 释放图像缓冲区
+    //             fail_conut_ = 0;
+    //         } else {
+    //             RCLCPP_WARN(this->get_logger(), "Get buffer failed! nRet: [%x]", nRet); // 打印错误信息
+    //             MV_CC_StopGrabbing(camera_handle_); // 停止采集图像
+    //             MV_CC_StartGrabbing(camera_handle_); // 开始采集图像
+    //             fail_conut_++; // 失败次数加1
+    //         }
+
+    //         if (fail_conut_ > 5) {
+    //             RCLCPP_FATAL(this->get_logger(), "Camera failed!"); // 打印错误信息
+    //             rclcpp::shutdown(); // 关闭节点
+    //         }
+    //     }
+    // });
     return true;
 }
 
@@ -196,19 +262,20 @@ void HikCameraNode::declareParameters()
         MV_CC_SetGainMode(camera_handle_, 1);
         RCLCPP_INFO(this->get_logger(), "Gain mode: once");
 
-
+    }
     // Trigger mode
     param_desc.description = "trigger mode";
 
     auto trigger_mode = this->declare_parameter("trigger_mode", 0);
-
+    RCLCPP_INFO(this->get_logger(), "Trigger mode: %ld", trigger_mode);
     if (trigger_mode == 0) {
 
         MV_CC_SetTriggerMode(camera_handle_, 0);
         RCLCPP_INFO(this->get_logger(), "Trigger mode: off (continuous)");
 
     } else if (trigger_mode == 1) {
-       
+        MV_CC_SetTriggerMode(camera_handle_, 1);
+        RCLCPP_INFO(this->get_logger(), "Trigger mode: on (trigger)");
         auto h_value = this->declare_parameter("trigger_source", 0);
         if (h_value == 0) 
         {
@@ -234,6 +301,7 @@ void HikCameraNode::declareParameters()
         } 
         else if (h_value == 7 ) {
             MV_CC_SetTriggerSource(camera_handle_, 7);
+
             RCLCPP_INFO(this->get_logger(), "Trigger source: Software");
         }
         else if (h_value == 8 ) {
@@ -246,24 +314,8 @@ void HikCameraNode::declareParameters()
     }
 }
 }
-// rcl_interfaces::msg::SetParametersResult HikCameraNode::parametersCallback(
-//     const std::vector<rclcpp::Parameter>& parameters)
-// {
-//     rcl_interfaces::msg::SetParametersResult result;
-//     result.successful = true;
-//     for (const auto& parameter : parameters) {
-//         if (parameter.get_name() == "gain") {
-//             nRet = MV_CC_SetFloatValue(camera_handle_, "Gain", parameter.as_double());
-//             if (nRet != MV_OK) {
-//                 result.successful = false;
-//                 result.reason = "Failed to set gain";
-//             }
-//         }
-//     }
-//     return result;
-// }
 
-}// namespace hik_camera
+// namespace hik_camera
 
 #include "rclcpp_components/register_node_macro.hpp"
 
