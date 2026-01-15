@@ -264,18 +264,21 @@ void HikCameraNode::declareParameters()
 
     }
     // Trigger mode
-    param_desc.description = "trigger mode";
-
+    param_desc.description = "trigger_mode";
+    
     auto trigger_mode = this->declare_parameter("trigger_mode", 0);
     RCLCPP_INFO(this->get_logger(), "Trigger mode: %ld", trigger_mode);
     if (trigger_mode == 0) {
-
         MV_CC_SetTriggerMode(camera_handle_, 0);
-        RCLCPP_INFO(this->get_logger(), "Trigger mode: off (continuous)");
+        RCLCPP_INFO(this->get_logger(), "Trigger mode: off");
 
     } else if (trigger_mode == 1) {
         MV_CC_SetTriggerMode(camera_handle_, 1);
+<<<<<<< HEAD
         RCLCPP_INFO(this->get_logger(), "Trigger mode: on (trigger)");
+=======
+        RCLCPP_INFO(this->get_logger(), "Trigger mode: on");
+>>>>>>> e4e22aa82530a35482f6b985eeebdd169b9b199f
         auto h_value = this->declare_parameter("trigger_source", 0);
         if (h_value == 0) 
         {
@@ -313,8 +316,14 @@ void HikCameraNode::declareParameters()
         RCLCPP_ERROR(this->get_logger(), "Trigger source: Invalid");
     }
 }
+<<<<<<< HEAD
 }
 
+=======
+
+
+}
+>>>>>>> e4e22aa82530a35482f6b985eeebdd169b9b199f
 // namespace hik_camera
 
 #include "rclcpp_components/register_node_macro.hpp"

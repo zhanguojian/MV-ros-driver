@@ -42,7 +42,11 @@ hik_camera:
 
     use_sensor_data_qos: false
 
+<<<<<<< HEAD
 #   # 触发模式  0:连续采集 1:触发采集
+=======
+#   # 触发模式
+>>>>>>> e4e22aa82530a35482f6b985eeebdd169b9b199f
     trigger_mode: 1
 #   # 触发源
 #   # 0:Line0
