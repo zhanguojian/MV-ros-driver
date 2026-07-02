@@ -9,7 +9,7 @@ hik_camera:
     #   # 相机序列号（留空默认设置为第一个相机）
     serial_number: DA6579626
 #   # 相机内参文件 package://my_cameras/calibrations/${NAME}.yaml
-    cam_info_url: package://hik_camera/config/camera_info.yaml
+    cam_info_url: package://hik_camera/config/camera.yaml
 #   # 帧率
     # 曝光时间（微秒），增大这个值图像会变亮，但帧率会下降
     # 建议范围：5000-50000（5ms-50ms）

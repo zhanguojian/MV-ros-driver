@@ -107,7 +107,7 @@ bool HikCameraNode::initCamera()
     camera_name_ = this->declare_parameter("camera_name", "hik_camera"); // 相机名称
     camera_info_manager_ = std::make_unique<camera_info_manager::CameraInfoManager>(this, camera_name_); // 创建相机信息管理器
 
-    auto camera_info_url = this->declare_parameter("camera_info_url", "package://hik_camera/config/camera_info.yaml"); // 相机信息URL
+    auto camera_info_url = this->declare_parameter("camera_info_url", "package://hik_camera/config/config.yaml"); // 相机信息URL
     if (camera_info_manager_->validateURL(camera_info_url)) { // 验证相机信息URL
         camera_info_manager_->loadCameraInfo(camera_info_url); // 加载相机信息
         camera_info_msg_ = camera_info_manager_->getCameraInfo(); // 获取相机信息

@@ -21,14 +21,15 @@ sudo apt install ros-humble-camera-calibration
 打开一个新终端，运行以下指令（根据你的标定板修改参数）：
 
 ros2 run camera_calibration cameracalibrator \
---size 7x10 \
---square 0.02 \
---ros-args -r image:=/image_raw
+--size 11x8 \
+--square 0.015 \
+--ros-args -r image:=/image_raw 
 
 参数说明：
-● --size 7x10：表示标定板内角点数量（横向7个点，纵向10个点）。
+● --size 11x8：表示标定板内角点数量（横向11个点，纵向8个点）。如果一块标定板有 9 行、12 列个方格，那么它的内部交点数为：行数减 1，列数减 1（即 8 行、11 列）。
 ● --square 0.02：表示每个黑白方格的实际边长，单位是米（例如 20mm 就是 0.02）。
 ● -r image:=/image_raw：将驱动发布的图像话题重映射到标定工具。
+
 
 
 

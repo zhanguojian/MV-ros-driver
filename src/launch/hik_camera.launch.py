@@ -11,13 +11,9 @@ def generate_launch_description():
     params_file = os.path.join(
         get_package_share_directory('hik_camera'), 'config', 'camera_params.yaml')
 
-    camera_info_url = 'package://hik_camera/config/config.yaml'
-
     return LaunchDescription([
         DeclareLaunchArgument(name='params_file',
                               default_value=params_file),
-        DeclareLaunchArgument(name='camera_info_url',
-                              default_value=camera_info_url),
         DeclareLaunchArgument(name='use_sensor_data_qos',
                               default_value='false'),
 
@@ -27,7 +23,6 @@ def generate_launch_description():
             output='screen',
             emulate_tty=True,
             parameters=[LaunchConfiguration('params_file'), {
-                'camera_info_url': LaunchConfiguration('camera_info_url'),
                 'use_sensor_data_qos': LaunchConfiguration('use_sensor_data_qos'),
             }],
         ),
@@ -45,7 +40,7 @@ def generate_launch_description():
             package='tf2_ros',
             executable='static_transform_publisher',
             name='camera_link_to_optical',
-            arguments=['--x', '0', '--y', '0', '--z', '0', '--yaw', '1.5708', '--pitch', '3.14159', '--roll', '0', '--frame-id', 'camera_link', '--child-frame-id', 'camera_optical_frame'],
+            arguments=['--x', '0', '--y', '0', '--z', '0', '--yaw', '0', '--pitch', '0', '--roll', '0', '--frame-id', 'camera_link', '--child-frame-id', 'camera_optical_frame'],
             output='screen',
         ),
 # ... 现有代码 ...
