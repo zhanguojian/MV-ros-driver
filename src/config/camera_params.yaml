@@ -25,7 +25,7 @@ hik_camera:
 #   # 程序控制曝光，仅当自动曝光设为手动时启用
 #      Exposure_control: true
     Exposure_Auto: 0
-    exposure_time: 30000
+    exposure_time: 5000
     
     # 增益，如果曝光到上限还是暗，尝试提高增益
     # 自动增益
