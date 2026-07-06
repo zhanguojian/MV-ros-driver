@@ -15,20 +15,38 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 find_package(ament_cmake_auto REQUIRED)
 ament_auto_find_build_dependencies()
 
-ament_auto_add_library(${PROJECT_NAME} SHARED
+
+# 显式查找 OpenCV，确保其被正确链接
+find_package(OpenCV REQUIRED)
+find_package(cv_bridge REQUIRED)
+# ament_auto_add_library(${PROJECT_NAME} SHARED
+#   src/hik_camera_node.cpp
+# )
+
+# 1. 改为生成独立的可执行文件，而不是共享库(SHARED)
+ament_auto_add_executable(${PROJECT_NAME}_node
   src/hik_camera_node.cpp
 )
 
-target_include_directories(${PROJECT_NAME} PUBLIC hikSDK/include)
+ament_target_dependencies(${PROJECT_NAME}_node
+  rclcpp
+  sensor_msgs
+  image_transport
+  cv_bridge
+  camera_info_manager
+)
+
+
+target_include_directories(${PROJECT_NAME}_node PUBLIC hikSDK/include)
 
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64")
-  target_link_directories(${PROJECT_NAME} PUBLIC hikSDK/lib/amd64)
+  target_link_directories(${PROJECT_NAME}_node PUBLIC hikSDK/lib/amd64)
   install(
     DIRECTORY hikSDK/lib/amd64/
     DESTINATION lib
   )
 elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")
-  target_link_directories(${PROJECT_NAME} PUBLIC hikSDK/lib/arm64)
+  target_link_directories(${PROJECT_NAME}_node PUBLIC hikSDK/lib/arm64)
   install(
     DIRECTORY hikSDK/lib/arm64/
     DESTINATION lib
@@ -37,20 +55,21 @@ else()
   message(FATAL_ERROR "Unsupport host system architecture: ${CMAKE_HOST_SYSTEM_PROCESSOR}!")
 endif()
 
-target_link_libraries(${PROJECT_NAME}
+target_link_libraries(${PROJECT_NAME}_node
   FormatConversion
   MediaProcess
   MvCameraControl
   MVRender
   MvUsb3vTL
-)
+  ${OpenCV_LIBS}
+  )
 
-rclcpp_components_register_node(${PROJECT_NAME}
-  PLUGIN hik_camera::HikCameraNode
-  EXECUTABLE ${PROJECT_NAME}_node
-)
+# rclcpp_components_register_node(${PROJECT_NAME}
+#   PLUGIN hik_camera::HikCameraNode
+#   EXECUTABLE ${PROJECT_NAME}_node
+# )
 
-target_compile_definitions(hik_camera_node PRIVATE
+target_compile_definitions(${PROJECT_NAME}_node PRIVATE
   CMAKE_CURRENT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
