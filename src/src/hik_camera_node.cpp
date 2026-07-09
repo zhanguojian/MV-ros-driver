@@ -218,17 +218,6 @@ static bool InitCameraForContinuousGrab(void *handle, int &pixel_format_index, i
 {
   int nRet = MV_OK;
 
-  // 1. 强制设置为连续采集模式：SingleFrame=0, MultiFrame=1, Continuous=2
-  nRet = MV_CC_SetEnumValue(handle, "AcquisitionMode", 2);
-  if (MV_OK != nRet) {
-    RCLCPP_WARN(g_node->get_logger(),
-                "Set AcquisitionMode Continuous failed, nRet = 0x%x",
-                nRet);
-  } else {
-    RCLCPP_INFO(g_node->get_logger(),
-                "Set AcquisitionMode Continuous success");
-  }
-
   // 2. 设置触发模式。连续自由采集时必须关闭 TriggerMode。
   if (trigger_mode) {
     nRet = MV_CC_SetEnumValue(handle, "TriggerMode", 1);
@@ -288,26 +277,6 @@ static bool InitCameraForContinuousGrab(void *handle, int &pixel_format_index, i
               pixel_format_index,
               static_cast<unsigned int>(PIXEL_FORMAT[pixel_format_index]));
 
-  // 4. ARM 板先固定低帧率，避免 USB/CPU 压力过高导致断流。
-  nRet = MV_CC_SetBoolValue(handle, "AcquisitionFrameRateEnable", true);
-  if (MV_OK != nRet) {
-    RCLCPP_WARN(g_node->get_logger(),
-                "Set AcquisitionFrameRateEnable true failed, nRet = 0x%x",
-                nRet);
-  } else {
-    RCLCPP_INFO(g_node->get_logger(),
-                "Set AcquisitionFrameRateEnable true success");
-  }
-
-  nRet = MV_CC_SetFloatValue(handle, "AcquisitionFrameRate", 5.0);
-  if (MV_OK != nRet) {
-    RCLCPP_WARN(g_node->get_logger(),
-                "Set AcquisitionFrameRate 5Hz failed, nRet = 0x%x",
-                nRet);
-  } else {
-    RCLCPP_INFO(g_node->get_logger(),
-                "Set AcquisitionFrameRate 5Hz success");
-  }
 
   return true;
 }
@@ -362,7 +331,7 @@ static void *WorkThread(void *pUser) {
         pData,
         src_buffer_size,
         &stImageInfo,
-        100);
+        1000);
 
     if (nRet != MV_OK) {
       timeout_count++;
@@ -392,12 +361,18 @@ static void *WorkThread(void *pUser) {
         stImageInfo.nHeight,
         stImageInfo.nFrameLen,
         static_cast<unsigned long>(stImageInfo.enPixelType));
+
+
     rclcpp::Time rcv_time;
     if (trigger_enable && IsValidTimeStampPtr() && pointt->low != 0) {
       rcv_time = rclcpp::Time(pointt->low, RCL_ROS_TIME);
     } else {
       rcv_time = g_node->now();
-    }
+      RCLCPP_INFO_THROTTLE(
+           g_node->get_logger(),
+          *g_node->get_clock(),
+           2000,
+           "use ros time");    }
 
     const unsigned int dst_buffer_size =
         stImageInfo.nWidth * stImageInfo.nHeight * 3;

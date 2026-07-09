@@ -3,10 +3,10 @@
 #--------------------------------------------------------------------------------------------
 # Camera Parameters. Adjust them!
 #--------------------------------------------------------------------------------------------
-SerialNumber: "DA7121461" # Not needed for single camera. Specify serial number for multiple cameras. 
-TopicName: "left_camera/image"
+SerialNumber: "DA6579626" # Not needed for single camera. Specify serial number for multiple cameras. 
+TopicName: "/image_raw"
 
-TriggerEnable: 1 # 0 stands for Off, 1 stands for On
+TriggerEnable: 0 # 0 stands for Off, 1 stands for On
 
 TriggerSource: 7 # 0 stands for Line0, 1 stands for Line1, 2 stands for Line2, 3 stands for Line3, 4 stands for Counter0, 7 stands for Software, 8 stands for FrequencyConverter
 
