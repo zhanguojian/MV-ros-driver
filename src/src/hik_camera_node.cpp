@@ -18,6 +18,8 @@
 #include <rclcpp/rclcpp.hpp>           // ROS 2 核心头文件
 #include <sensor_msgs/msg/image.hpp>   // ROS 2 消息类型
 #include <std_msgs/msg/header.hpp>     // ROS 2 Header 类型
+#include <cstdlib>
+#include <cmath>
 
 using namespace std;
 
@@ -25,8 +27,7 @@ struct time_stamp {
   int64_t high;
   int64_t low;
 };
-time_stamp *pointt;
-
+time_stamp *pointt = reinterpret_cast<time_stamp *>(MAP_FAILED);
 enum PixelFormat : unsigned int {
   RGB8 = 0x02180014,
   BayerRG8 = 0x01080009,
@@ -49,8 +50,18 @@ std::vector<PixelFormat> PIXEL_FORMAT = { RGB8, BayerRG8, BayerRG12Packed, Bayer
 std::string ExposureAutoStr[3] = {"Off", "Once", "Continues"};
 std::string GammaSlectorStr[3] = {"User", "sRGB", "Off"};
 std::string GainAutoStr[3] = {"Off", "Once", "Continues"};
-float image_scale = 0.0;
+float image_scale = 1.0;
 int trigger_enable = 1;
+
+static inline time_stamp *InvalidTimeStampPtr()
+{
+  return reinterpret_cast<time_stamp *>(MAP_FAILED);
+}
+
+static inline bool IsValidTimeStampPtr()
+{
+  return pointt != nullptr && pointt != InvalidTimeStampPtr();
+}
 
 
 bool PrintDeviceInfo(MV_CC_DEVICE_INFO* pstMVDevInfo)
@@ -202,103 +213,242 @@ void SetupSignalHandler() {
   sigaction(SIGINT, &sigIntHandler, NULL);
 }
 
+
+static bool InitCameraForContinuousGrab(void *handle, int &pixel_format_index, int trigger_mode)
+{
+  int nRet = MV_OK;
+
+  // 2. 设置触发模式。连续自由采集时必须关闭 TriggerMode。
+  if (trigger_mode) {
+    nRet = MV_CC_SetEnumValue(handle, "TriggerMode", 1);
+    if (MV_OK != nRet) {
+      RCLCPP_ERROR(g_node->get_logger(),
+                   "Set TriggerMode ON failed, nRet = 0x%x",
+                   nRet);
+      return false;
+    }
+
+    nRet = MV_CC_SetEnumValue(handle, "TriggerSource", MV_TRIGGER_SOURCE_LINE0);
+    if (MV_OK != nRet) {
+      RCLCPP_ERROR(g_node->get_logger(),
+                   "Set TriggerSource Line0 failed, nRet = 0x%x",
+                   nRet);
+      return false;
+    }
+
+    RCLCPP_INFO(g_node->get_logger(),
+                "Set TriggerMode ON, TriggerSource Line0 success");
+  } else {
+    nRet = MV_CC_SetEnumValue(handle, "TriggerMode", 0);
+    if (MV_OK != nRet) {
+      RCLCPP_ERROR(g_node->get_logger(),
+                   "Set TriggerMode OFF failed, nRet = 0x%x",
+                   nRet);
+      return false;
+    }
+
+    RCLCPP_INFO(g_node->get_logger(),
+                "Set TriggerMode OFF success");
+  }
+
+  // 3. 检查 PixelFormat 下标，非法时强制使用 BayerGB8。
+  if (pixel_format_index < 0 ||
+      pixel_format_index >= static_cast<int>(PIXEL_FORMAT.size())) {
+    RCLCPP_WARN(g_node->get_logger(),
+                "Invalid PixelFormat index: %d, force use BayerGB8 index 4",
+                pixel_format_index);
+    pixel_format_index = 4;
+  }
+
+  nRet = MV_CC_SetEnumValue(handle,
+                            "PixelFormat",
+                            static_cast<unsigned int>(PIXEL_FORMAT[pixel_format_index]));
+  if (MV_OK != nRet) {
+    RCLCPP_ERROR(g_node->get_logger(),
+                 "Set PixelFormat failed, index = %d, value = 0x%x, nRet = 0x%x",
+                 pixel_format_index,
+                 static_cast<unsigned int>(PIXEL_FORMAT[pixel_format_index]),
+                 nRet);
+    return false;
+  }
+
+  RCLCPP_INFO(g_node->get_logger(),
+              "Set PixelFormat success, index = %d, value = 0x%x",
+              pixel_format_index,
+              static_cast<unsigned int>(PIXEL_FORMAT[pixel_format_index]));
+
+
+  return true;
+}
+
 static void *WorkThread(void *pUser) {
+  RCLCPP_INFO(g_node->get_logger(), "WorkThread started.");
+
   int nRet = MV_OK;
 
   MVCC_INTVALUE stParam;
   memset(&stParam, 0, sizeof(MVCC_INTVALUE));
   nRet = MV_CC_GetIntValue(pUser, "PayloadSize", &stParam);
   if (MV_OK != nRet) {
-    printf("Get PayloadSize fail! nRet [0x%x]\n", nRet);
-    return NULL;
-  }
-
-  MV_FRAME_OUT_INFO_EX stImageInfo = {0};
-  MV_CC_PIXEL_CONVERT_PARAM stConvertParam = {0};
-  
-  unsigned char* pData = (unsigned char *)malloc(sizeof(unsigned char) * stParam.nCurValue * 3);
-  unsigned char* pDataForBGR = (unsigned char*)malloc(sizeof(unsigned char) * stParam.nCurValue * 3);
-
-  if (pData == nullptr || pDataForBGR == nullptr) {
-    printf("Memory allocation failed!\n");
-    if (pData) free(pData);
-    if (pDataForBGR) free(pDataForBGR);
+    RCLCPP_ERROR(g_node->get_logger(),
+                 "Get PayloadSize failed, nRet = 0x%x",
+                 nRet);
     return nullptr;
   }
 
-  while (!exit_flag && rclcpp::ok()) {
+  RCLCPP_INFO(g_node->get_logger(),
+              "PayloadSize = %d",
+              stParam.nCurValue);
 
-    nRet = MV_CC_GetOneFrameTimeout(pUser, pData, stParam.nCurValue * 3, &stImageInfo, 1000);
-    if (nRet == MV_OK) {
-      
-      rclcpp::Time rcv_time;
-      if(trigger_enable && pointt != MAP_FAILED && pointt->low != 0)
-      {
-        // 赋值共享内存中的时间戳给相机帧
-        int64_t b = pointt->low;
-        rcv_time = rclcpp::Time(b,RCL_ROS_TIME);
-        // double time_pc = b / 1000000000.0;
-        // rcv_time = rclcpp::Time(time_pc);
-      }
-      else
-      {
-        rcv_time = g_node->now();
-      }
-     
-      // std::string debug_msg;
-      // debug_msg = "GetOneFrame,nFrameNum[" +
-      //             std::to_string(stImageInfo.nFrameNum) + "], FrameTime:" +
-      //             std::to_string(rcv_time.toSec());
-      // RCLCPP_INFO_STREAM(debug_msg.c_str());
+  MV_FRAME_OUT_INFO_EX stImageInfo = {0};
+  MV_CC_PIXEL_CONVERT_PARAM stConvertParam = {0};
 
-      stConvertParam.nWidth = stImageInfo.nWidth;
-      stConvertParam.nHeight = stImageInfo.nHeight;
-      stConvertParam.pSrcData = pData;
-      stConvertParam.nSrcDataLen = stParam.nCurValue * 3; 
-      stConvertParam.enSrcPixelType = stImageInfo.enPixelType;
-      stConvertParam.enDstPixelType = PixelType_Gvsp_RGB8_Packed;
-      stConvertParam.pDstBuffer = pDataForBGR;
-      stConvertParam.nDstBufferSize = stParam.nCurValue * 3;
-      nRet = MV_CC_ConvertPixelType(pUser, &stConvertParam);
-      if (MV_OK != nRet)
-      {
-        printf("MV_CC_ConvertPixelType failed! nRet [%x], skipping this frame\n", nRet);
-        continue;
-      }
-      cv::Mat srcImage;
-      srcImage = cv::Mat(stImageInfo.nHeight, stImageInfo.nWidth, CV_8UC3, pDataForBGR);
+  const unsigned int src_buffer_size = stParam.nCurValue * 3;
+  const unsigned int rgb_buffer_size = stParam.nCurValue * 3;
 
-      // cv::Mat srcImage;
-      // srcImage = cv::Mat(stImageInfo.nHeight, stImageInfo.nWidth, CV_8UC3, pData);
-      if (image_scale > 0.0) {
-        cv::resize(srcImage, srcImage, cv::Size(srcImage.cols * image_scale, srcImage.rows * image_scale), cv::INTER_LINEAR);
-      } else {
-        printf("Invalid image_scale: %f. Skipping resize.\n", image_scale);
-      }
-      // sensor_msgs::ImagePtr msg = cv_bridge::CvImage(std_msgs::Header(), "rgb8", srcImage).toImageMsg();
-      // msg->header.stamp = rcv_time;
+  unsigned char *pData = static_cast<unsigned char *>(malloc(src_buffer_size));
+  unsigned char *pDataForRGB = static_cast<unsigned char *>(malloc(rgb_buffer_size));
 
-      std_msgs::msg::Header header;
-      header.stamp = rcv_time;
-      header.frame_id = "camera_frame";
-      auto msg = cv_bridge::CvImage(header, "rgb8", srcImage).toImageMsg();
-
-      pub.publish(msg);
+  if (pData == nullptr || pDataForRGB == nullptr) {
+    RCLCPP_ERROR(g_node->get_logger(), "Image buffer malloc failed.");
+    if (pData) {
+      free(pData);
     }
+    if (pDataForRGB) {
+      free(pDataForRGB);
+    }
+    return nullptr;
   }
 
-  if (pData) {
-    free(pData);
-    pData = nullptr;
+  int frame_count = 0;
+  int timeout_count = 0;
+
+  while (!exit_flag && rclcpp::ok()) {
+    memset(&stImageInfo, 0, sizeof(MV_FRAME_OUT_INFO_EX));
+
+    nRet = MV_CC_GetOneFrameTimeout(
+        pUser,
+        pData,
+        src_buffer_size,
+        &stImageInfo,
+        1000);
+
+    if (nRet != MV_OK) {
+      timeout_count++;
+
+      RCLCPP_WARN_THROTTLE(
+          g_node->get_logger(),
+          *g_node->get_clock(),
+          2000,
+          "MV_CC_GetOneFrameTimeout failed, nRet = 0x%x, timeout_count = %d, frame_count = %d",
+          nRet,
+          timeout_count,
+          frame_count);
+
+      continue;
+    }
+
+    frame_count++;
+    timeout_count = 0;
+
+    RCLCPP_INFO_THROTTLE(
+        g_node->get_logger(),
+        *g_node->get_clock(),
+        2000,
+        "Get frame success, frame_count = %d, width = %d, height = %d, frame_len = %d, pixel_type = 0x%lx",
+        frame_count,
+        stImageInfo.nWidth,
+        stImageInfo.nHeight,
+        stImageInfo.nFrameLen,
+        static_cast<unsigned long>(stImageInfo.enPixelType));
+
+
+    rclcpp::Time rcv_time;
+    if (trigger_enable && IsValidTimeStampPtr() && pointt->low != 0) {
+      rcv_time = rclcpp::Time(pointt->low, RCL_ROS_TIME);
+    } else {
+      rcv_time = g_node->now();
+      RCLCPP_INFO_THROTTLE(
+           g_node->get_logger(),
+          *g_node->get_clock(),
+           2000,
+           "use ros time");    }
+
+    const unsigned int dst_buffer_size =
+        stImageInfo.nWidth * stImageInfo.nHeight * 3;
+
+    if (dst_buffer_size > rgb_buffer_size) {
+      RCLCPP_ERROR_THROTTLE(
+          g_node->get_logger(),
+          *g_node->get_clock(),
+          2000,
+          "RGB buffer too small, need = %u, have = %u",
+          dst_buffer_size,
+          rgb_buffer_size);
+      continue;
+    }
+
+    memset(&stConvertParam, 0, sizeof(MV_CC_PIXEL_CONVERT_PARAM));
+    stConvertParam.nWidth = stImageInfo.nWidth;
+    stConvertParam.nHeight = stImageInfo.nHeight;
+    stConvertParam.pSrcData = pData;
+    stConvertParam.nSrcDataLen = stImageInfo.nFrameLen;
+    stConvertParam.enSrcPixelType = stImageInfo.enPixelType;
+    stConvertParam.enDstPixelType = PixelType_Gvsp_RGB8_Packed;
+    stConvertParam.pDstBuffer = pDataForRGB;
+    stConvertParam.nDstBufferSize = dst_buffer_size;
+
+    nRet = MV_CC_ConvertPixelType(pUser, &stConvertParam);
+    if (MV_OK != nRet) {
+      RCLCPP_ERROR_THROTTLE(
+          g_node->get_logger(),
+          *g_node->get_clock(),
+          2000,
+          "MV_CC_ConvertPixelType failed, nRet = 0x%x, src_pixel_type = 0x%lx",
+          nRet,
+          static_cast<unsigned long>(stImageInfo.enPixelType));
+	  continue;
+    }
+
+    cv::Mat srcImage(stImageInfo.nHeight,
+                     stImageInfo.nWidth,
+                     CV_8UC3,
+                     pDataForRGB);
+
+    cv::Mat publishImage;
+    if (image_scale > 0.0 && std::abs(image_scale - 1.0) > 1e-6) {
+      cv::resize(srcImage,
+                 publishImage,
+                 cv::Size(static_cast<int>(srcImage.cols * image_scale),
+                          static_cast<int>(srcImage.rows * image_scale)),
+                 0,
+                 0,
+                 cv::INTER_LINEAR);
+    } else {
+      publishImage = srcImage;
+    }
+
+    std_msgs::msg::Header header;
+    header.stamp = rcv_time;
+    header.frame_id = "camera_frame";
+
+    auto msg = cv_bridge::CvImage(header, "rgb8", publishImage).toImageMsg();
+    pub.publish(msg);
+
+    RCLCPP_INFO_THROTTLE(
+        g_node->get_logger(),
+        *g_node->get_clock(),
+        2000,
+        "Published /image_raw, width = %u, height = %u",
+        msg->width,
+        msg->height);
   }
 
-  if (pDataForBGR)
-  {
-    free(pDataForBGR);
-    pDataForBGR = nullptr;
-  }
+  free(pData);
+  free(pDataForRGB);
 
-  return 0;
+  RCLCPP_INFO(g_node->get_logger(), "WorkThread exited.");
+  return nullptr;
 }
 
 int main(int argc, char **argv) {
@@ -341,15 +491,45 @@ int main(int argc, char **argv) {
   // pub = it.ad  pub = image_transport::create_publisher(g_node.get(), pub_topic);
   pub = image_transport::create_publisher(g_node.get(), pub_topic);
   
-  const char *user_name = getlogin();
+  const char *user_name = getenv("USER");
+  if(user_name == nullptr){
+	  user_name = getenv("LOGNAME");
+  }
+
+  if(user_name == nullptr){
+         RCLCPP_WARN(g_node->get_logger(),
+         "Can not get USER/LOGNAME, disable timeshare timestamp.");
+         pointt = InvalidTimeStampPtr();
+  }else{
+
   std::string path_for_time_stamp = "/home/" + std::string(user_name) + "/timeshare";
   const char *shared_file_name = path_for_time_stamp.c_str();
 
   int fd = open(shared_file_name, O_RDWR);
+  
+  if (fd < 0) {
+    RCLCPP_WARN(g_node->get_logger(),
+                "Open timeshare failed: %s, disable timeshare timestamp.",
+                path_for_time_stamp.c_str());
+          pointt = InvalidTimeStampPtr();
+  }else{
+  pointt = reinterpret_cast<time_stamp *>(
+      mmap(NULL,
+           sizeof(time_stamp),
+           PROT_READ | PROT_WRITE,
+           MAP_SHARED,
+           fd,
+           0));
+ 
+    if (pointt == InvalidTimeStampPtr()) {
+      RCLCPP_WARN(g_node->get_logger(),
+                  "mmap timeshare failed, disable timeshare timestamp.");
+  }
 
-  pointt = (time_stamp *)mmap(NULL, sizeof(time_stamp), PROT_READ | PROT_WRITE,
-                              MAP_SHARED, fd, 0);
-
+      close(fd);
+  }
+  }
+  
   SetupSignalHandler();
  
   MV_CC_DEVICE_INFO_LIST stDeviceList;
@@ -453,54 +633,38 @@ int main(int argc, char **argv) {
   if (MV_OK != nRet)
   {
     printf("MV_CC_OpenDevice fail! nRet [%x]\n", nRet);
+    MV_CC_DestroyHandle(handle);
+    handle = NULL;
     return -1;
   }
 
-  nRet = MV_CC_SetBoolValue(handle, "AcquisitionFrameRateEnable", false);
-  if (MV_OK != nRet) {
-    printf("set AcquisitionFrameRateEnable fail! nRet [%x]\n", nRet);
+  // 相机基础初始化：连续采集、触发模式、像素格式、低帧率
+  if (!InitCameraForContinuousGrab(handle, PixelFormat, trigger_enable)) {
+    RCLCPP_ERROR(g_node->get_logger(), "InitCameraForContinuousGrab failed.");
+    MV_CC_CloseDevice(handle);
+    MV_CC_DestroyHandle(handle);
+    handle = NULL;
     return -1;
   }
 
-  // MVCC_INTVALUE stParam;
-  // memset(&stParam, 0, sizeof(MVCC_INTVALUE));
-  // nRet = MV_CC_GetIntValue(handle, "PayloadSize", &stParam);
-  // if (MV_OK != nRet) {
-  //   printf("Get PayloadSize fail\n");
-  //   return -1;
-  // }
-  // g_nPayloadSize = stParam.nCurValue * 3;
-
-  nRet = MV_CC_SetEnumValue(handle, "PixelFormat", PIXEL_FORMAT[PixelFormat]); // BayerRG8 0x01080009 RGB8 0x02180014 BayerRG12Packed 0x010C002B
-  if (nRet != MV_OK) {
-    printf("Pixel setting can't work.");
-    return -1;
-  }
-
+  // 设置曝光、增益、Gamma 等参数
   setParams(handle, params_file);
-
-  // set trigger mode as on
-  nRet = MV_CC_SetEnumValue(handle, "TriggerMode", trigger_enable);
-  if (MV_OK != nRet) {
-    printf("MV_CC_SetTriggerMode fail! nRet [%x]\n", nRet);
-    return -1;
-  }
-
-  // set trigger source
-  nRet = MV_CC_SetEnumValue(handle, "TriggerSource", MV_TRIGGER_SOURCE_LINE0);
-  if (MV_OK != nRet) {
-    printf("MV_CC_SetTriggerSource fail! nRet [%x]\n", nRet);
-    return -1;
-  }
 
   RCLCPP_INFO(g_node->get_logger(), "Finish all params set! Start grabbing...");
   nRet = MV_CC_StartGrabbing(handle);
   if (MV_OK != nRet) {
-    printf("Start Grabbing fail.\n");
+    RCLCPP_ERROR(g_node->get_logger(),
+                 "MV_CC_StartGrabbing failed, nRet = 0x%x",
+                 nRet);
+    MV_CC_CloseDevice(handle);
+    MV_CC_DestroyHandle(handle);
+    handle = NULL;
     return -1;
   }
 
-  pthread_t nThreadID;
+  RCLCPP_INFO(g_node->get_logger(), "MV_CC_StartGrabbing success");
+
+  pthread_t nThreadID = 0;
   nRet = pthread_create(&nThreadID, NULL, WorkThread, handle);
   if (nRet != 0) {
     printf("thread create failed.ret = %d\n", nRet);
@@ -512,30 +676,40 @@ int main(int argc, char **argv) {
     loop_rate.sleep();
   }
   
+  exit_flag = true;
+
+  if (handle != NULL) {
+    RCLCPP_INFO(g_node->get_logger(), "Before MV_CC_StopGrabbing");
+    nRet = MV_CC_StopGrabbing(handle);
+    RCLCPP_INFO(g_node->get_logger(),
+                "After MV_CC_StopGrabbing, nRet = 0x%x",
+                nRet);
+  }
+
   if (nThreadID) {
     pthread_join(nThreadID, NULL);
     RCLCPP_INFO_STREAM(g_node->get_logger(), "Worker thread joined.");
   }
 
-  nRet = MV_CC_StopGrabbing(handle);
-  if (MV_OK != nRet) {
-    printf("MV_CC_StopGrabbing fail! nRet [%x]\n", nRet);
-    return -1;
+  if (handle != NULL) {
+    RCLCPP_INFO(g_node->get_logger(), "Before MV_CC_CloseDevice");
+    nRet = MV_CC_CloseDevice(handle);
+    RCLCPP_INFO(g_node->get_logger(),
+                "After MV_CC_CloseDevice, nRet = 0x%x",
+                nRet);
+
+    RCLCPP_INFO(g_node->get_logger(), "Before MV_CC_DestroyHandle");
+    nRet = MV_CC_DestroyHandle(handle);
+    RCLCPP_INFO(g_node->get_logger(),
+                "After MV_CC_DestroyHandle, nRet = 0x%x",
+                nRet);
+    handle = NULL;
   }
 
-  nRet = MV_CC_CloseDevice(handle);
-  if (MV_OK != nRet) {
-    printf("MV_CC_CloseDevice fail! nRet [%x]\n", nRet);
-    return -1;
+  if (IsValidTimeStampPtr()) {
+    munmap(pointt, sizeof(time_stamp));
+    pointt = InvalidTimeStampPtr();
   }
-
-  nRet = MV_CC_DestroyHandle(handle);
-  if (MV_OK != nRet) {
-    printf("MV_CC_DestroyHandle fail! nRet [%x]\n", nRet);
-    return -1;
-  }
-
-  munmap(pointt, sizeof(time_stamp));
 
   rclcpp::shutdown();
   return 0;

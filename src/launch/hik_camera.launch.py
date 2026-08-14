@@ -9,22 +9,20 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     params_file = os.path.join(
-        get_package_share_directory('hik_camera'), 'config', 'camera_params.yaml')
+        get_package_share_directory('hik_camera'), 'config', 'params.yaml')
 
     return LaunchDescription([
         DeclareLaunchArgument(name='params_file',
                               default_value=params_file),
-        DeclareLaunchArgument(name='use_sensor_data_qos',
-                              default_value='false'),
+        # DeclareLaunchArgument(name='use_sensor_data_qos',
+        #                       default_value='false'),
 
         Node(
             package='hik_camera',
             executable='hik_camera_node',
             output='screen',
             emulate_tty=True,
-            parameters=[LaunchConfiguration('params_file'), {
-                'use_sensor_data_qos': LaunchConfiguration('use_sensor_data_qos'),
-            }],
+            arguments=[LaunchConfiguration('params_file')]
         ),
 
         Node(
