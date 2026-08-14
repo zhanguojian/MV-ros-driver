@@ -1,25 +1,39 @@
 #include "MvCameraControl.h"
+
 #include <cv_bridge/cv_bridge.h>
 #include <image_transport/image_transport.hpp>
+
 #include <iostream>
 #include <opencv2/opencv.hpp>
+
 #include <pthread.h>
 #include <chrono>
-// #include <ros/ros.h>
+
 #include <stdio.h>
 #include <unistd.h>
 #include <fcntl.h>
+
 #include <sys/ipc.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+
 #include <signal.h>
 
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/image.hpp>
+#include <std_msgs/msg/header.hpp>
 
-#include <rclcpp/rclcpp.hpp>           // ROS 2 核心头文件
-#include <sensor_msgs/msg/image.hpp>   // ROS 2 消息类型
-#include <std_msgs/msg/header.hpp>     // ROS 2 Header 类型
 #include <cstdlib>
 #include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <sstream>
+#include <iomanip>
+#include <string>
+#include <vector>
+#include <algorithm>
+
+#include "include/tcpdump_capture.hpp"
 
 using namespace std;
 
@@ -27,13 +41,18 @@ struct time_stamp {
   int64_t high;
   int64_t low;
 };
-time_stamp *pointt = reinterpret_cast<time_stamp *>(MAP_FAILED);
-enum PixelFormat : unsigned int {
-  RGB8 = 0x02180014,
-  BayerRG8 = 0x01080009,
-  BayerRG12Packed = 0x010C002B,
-  BayerGB12Packed = 0x010C002C,
-  BayerGB8 = 0x0108000A
+
+time_stamp *pointt = 
+                  reinterpret_cast<time_stamp *>(MAP_FAILED);
+
+
+enum PixelFormat : unsigned int 
+{
+    RGB8 = 0x02180014,
+    BayerRG8 = 0x01080009,
+    BayerRG12Packed = 0x010C002B,
+    BayerGB12Packed = 0x010C002C,
+    BayerGB8 = 0x0108000A
 };
 
 
@@ -43,15 +62,51 @@ rclcpp::Node::SharedPtr g_node = nullptr;
 
 // unsigned int g_nPayloadSize = 0;
 bool is_undistorted = true;
+
 bool exit_flag = false;
+
 int width, height;
+
 image_transport::Publisher pub;
-std::vector<PixelFormat> PIXEL_FORMAT = { RGB8, BayerRG8, BayerRG12Packed, BayerGB12Packed, BayerGB8 };
-std::string ExposureAutoStr[3] = {"Off", "Once", "Continues"};
-std::string GammaSlectorStr[3] = {"User", "sRGB", "Off"};
-std::string GainAutoStr[3] = {"Off", "Once", "Continues"};
+
+
+std::vector<PixelFormat> PIXEL_FORMAT = 
+              {
+                  RGB8, 
+                  BayerRG8,
+                  BayerRG12Packed, 
+                  BayerGB12Packed, 
+                  BayerGB8 
+                };
+
+std::string ExposureAutoStr[3] =
+                            {"Off", "Once", "Continues"};
+
+std::string GammaSlectorStr[3] = 
+                            {"User", "sRGB", "Off"};
+std::string GainAutoStr[3] =  
+                            {"Off", "Once", "Continues"};
+
 float image_scale = 1.0;
+
 int trigger_enable = 1;
+
+
+bool download_img = false;
+
+std::string image_save_dir_;
+
+std::string image_save_format = "png"
+
+// PNG压缩等级
+//
+// 0：最快
+int image_png_compression = 1;
+
+// JPEG保存质量
+//
+// 0~100
+int image_jpeg_quality = 95;
 
 static inline time_stamp *InvalidTimeStampPtr()
 {
@@ -64,13 +119,46 @@ static inline bool IsValidTimeStampPtr()
 }
 
 
+
+static bool PrepareImageSaveDirectory()
+{
+  if(iamge_save_dir.empty())
+  {
+    cerr<< "imageSaveDir is empty" << endl
+  }
+
+  error_code ec;
+
+  std::filesystem::create_directories(image_save_dir,ec);
+
+  if(ec)
+  {
+    cerr<< "Create Image directory  failed :" 
+        << image_save_dir_.c_str()
+        << ec.message().c_str()
+        <<endl; 
+  }
+
+  cout  << "camera iamge save directory: "
+        << iamge_save_dir_.c_str()
+        << endl;
+
+  return true;
+}
+
+
+
 bool PrintDeviceInfo(MV_CC_DEVICE_INFO* pstMVDevInfo)
 {
+
+  //打印设备信息
   if (NULL == pstMVDevInfo)
   {
     printf("The Pointer of pstMVDevInfo is NULL!\n");
     return false;
   }
+
+
   if (pstMVDevInfo->nTLayerType == MV_GIGE_DEVICE)
   {
     int nIp1 = ((pstMVDevInfo->SpecialInfo.stGigEInfo.nCurrentIp & 0xff000000) >> 24);
@@ -94,15 +182,26 @@ bool PrintDeviceInfo(MV_CC_DEVICE_INFO* pstMVDevInfo)
   return true;
 }
 
-void setParams(void *handle, const std::string &params_file) {
+
+//设置相机参数
+void setParams(void *handle, const std::string &params_file) 
+{
   cv::FileStorage Params(params_file, cv::FileStorage::READ);
-  if (!Params.isOpened()) {
+
+  if (!Params.isOpened())
+  {
     string msg = "Failed to open settings file at:" + params_file;
+
     RCLCPP_ERROR_STREAM(g_node->get_logger(), msg.c_str());
+
     exit(-1);
   }
+
+
   image_scale = Params["image_scale"];   
+
   if (image_scale < 0.1) image_scale = 1;
+
   int ExposureTimeLower = Params["AutoExposureTimeLower"];
   int ExposureTimeUpper = Params["AutoExposureTimeUpper"];
   int ExposureTime = Params["ExposureTime"];
@@ -219,8 +318,11 @@ static bool InitCameraForContinuousGrab(void *handle, int &pixel_format_index, i
   int nRet = MV_OK;
 
   // 2. 设置触发模式。连续自由采集时必须关闭 TriggerMode。
-  if (trigger_mode) {
+  if (trigger_mode) 
+  {
     nRet = MV_CC_SetEnumValue(handle, "TriggerMode", 1);
+
+
     if (MV_OK != nRet) {
       RCLCPP_ERROR(g_node->get_logger(),
                    "Set TriggerMode ON failed, nRet = 0x%x",
@@ -229,6 +331,7 @@ static bool InitCameraForContinuousGrab(void *handle, int &pixel_format_index, i
     }
 
     nRet = MV_CC_SetEnumValue(handle, "TriggerSource", MV_TRIGGER_SOURCE_LINE0);
+
     if (MV_OK != nRet) {
       RCLCPP_ERROR(g_node->get_logger(),
                    "Set TriggerSource Line0 failed, nRet = 0x%x",
@@ -253,7 +356,8 @@ static bool InitCameraForContinuousGrab(void *handle, int &pixel_format_index, i
 
   // 3. 检查 PixelFormat 下标，非法时强制使用 BayerGB8。
   if (pixel_format_index < 0 ||
-      pixel_format_index >= static_cast<int>(PIXEL_FORMAT.size())) {
+      pixel_format_index >= static_cast<int>(PIXEL_FORMAT.size())) 
+  {
     RCLCPP_WARN(g_node->get_logger(),
                 "Invalid PixelFormat index: %d, force use BayerGB8 index 4",
                 pixel_format_index);
@@ -281,14 +385,40 @@ static bool InitCameraForContinuousGrab(void *handle, int &pixel_format_index, i
   return true;
 }
 
-static void *WorkThread(void *pUser) {
+// ============================================================
+// 相机工作线程
+//
+// download_img == false:
+//
+//     保持原ROS发布逻辑
+//
+// download_img == true:
+//
+//     Camera
+//       ↓
+//     GetOneFrame
+//       ↓
+//     RGB转换
+//       ↓
+//     原始分辨率图片保存本地
+//       ↓
+//     continue
+//
+//     不执行ROS发布。
+// ============================================================
+static void *WorkThread(void *pUser) 
+{
   RCLCPP_INFO(g_node->get_logger(), "WorkThread started.");
 
   int nRet = MV_OK;
 
   MVCC_INTVALUE stParam;
+
   memset(&stParam, 0, sizeof(MVCC_INTVALUE));
+  
   nRet = MV_CC_GetIntValue(pUser, "PayloadSize", &stParam);
+
+  
   if (MV_OK != nRet) {
     RCLCPP_ERROR(g_node->get_logger(),
                  "Get PayloadSize failed, nRet = 0x%x",
