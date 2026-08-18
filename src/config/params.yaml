@@ -24,3 +24,43 @@ GammaSelector: 1 # 0 stands for user, 1 stands for sRGB
 # GammaEnable: 1
 
 PixelFormat: 4 # 0: RGB8, 1: BayerRG8, 2: BayerRG12Packed, 3: BayerGB12Packed, 4: BayerGB8
+
+
+
+# 0：原来的ROS图像发布模式
+# 1：Camera + LiDAR本地采集模式
+download_img: 1
+
+
+# ============================================================
+# Camera本地保存
+# ============================================================
+
+# Camera图片保存目录
+ImageSaveDir: "/home/cat/data/camera"
+
+# png / jpg / jpeg
+ImageSaveFormat: "png"
+
+# PNG压缩等级：0~9
+ImagePngCompression: 1
+
+# JPEG质量：0~100
+ImageJpegQuality: 95
+
+
+# ============================================================
+# tcpdump
+# ============================================================
+
+# MID360所在网口
+TcpdumpInterface: "enp1s0"
+
+# PCAP保存目录
+TcpdumpPcapPath: "/home/cat/data/lidar"
+
+# PCAP文件名
+TcpdumpPcapName: "mid360.pcap"
+
+# tcpdump过滤条件
+TcpdumpFilter: "udp"
