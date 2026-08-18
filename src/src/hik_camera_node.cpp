@@ -1,118 +1,146 @@
 #include "MvCameraControl.h"
 
-#include <cv_bridge/cv_bridge.h>
-#include <image_transport/image_transport.hpp>
+#include "tcpdump_capture.hpp"
 
-#include <iostream>
 #include <opencv2/opencv.hpp>
-
-#include <pthread.h>
-#include <chrono>
-
-#include <stdio.h>
-#include <unistd.h>
-#include <fcntl.h>
-
-#include <sys/ipc.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
 
 #include <signal.h>
 
-#include <rclcpp/rclcpp.hpp>
-#include <sensor_msgs/msg/image.hpp>
-#include <std_msgs/msg/header.hpp>
-
 #include <cstdlib>
-#include <cmath>
 #include <cstring>
-#include <filesystem>
+
+#include <iostream>
 #include <string>
-#include <fstream>
 #include <vector>
-#include <algorithm>
-#include <sstream>
-#include <iomanip>
 
-#include "tcpdump_capture.hpp"
+#include <filesystem>
+#include <fstream>
+#include <chrono>
 
-using namespace std;
 
-struct time_stamp {
-  int64_t high;
-  int64_t low;
+// ============================================================
+// Ctrl+C退出标志
+//
+// sig_atomic_t适合在signal handler中修改。
+// ============================================================
+
+volatile sig_atomic_t exit_flag =
+    0;
+
+
+enum PixelFormat : unsigned int
+{
+    // 0
+    RGB8 =
+        0x02180014,
+
+    // 1
+    BayerRG8 =
+        0x01080009,
+
+    // 2
+    BayerRG12Packed =
+        0x010C002B,
+
+    // 3
+    BayerGB12Packed =
+        0x010C002C,
+
+    // 4
+    BayerGB8 =
+        0x0108000A
 };
 
-time_stamp *pointt = 
-                  reinterpret_cast<time_stamp *>(MAP_FAILED);
 
-
-enum PixelFormat : unsigned int 
+const std::vector<PixelFormat> PIXEL_FORMAT =
 {
-    RGB8 = 0x02180014,
-    BayerRG8 = 0x01080009,
-    BayerRG12Packed = 0x010C002B,
-    BayerGB12Packed = 0x010C002C,
-    BayerGB8 = 0x0108000A
+    RGB8,
+
+    BayerRG8,
+
+    BayerRG12Packed,
+
+    BayerGB12Packed,
+
+    BayerGB8
 };
 
 
-// 引入全局的 Node 指针，便于工作线程和辅助函数使用 ROS 2 的日志和时间功能
-rclcpp::Node::SharedPtr g_node = nullptr; 
+// ============================================================
+// 获取当前主机系统时间
+//
+// 单位：ns
+//
+// 这个时间不是Camera硬件触发时间，
+// 只是主机成功收到这一帧之后记录的系统时间。
+//
+// 可以用于后期诊断和辅助分析。
+// ============================================================
 
-
-// unsigned int g_nPayloadSize = 0;
-bool is_undistorted = true;
-
-bool exit_flag = false;
-
-int width, height;
-
-image_transport::Publisher pub;
-
-
-std::vector<PixelFormat> PIXEL_FORMAT = 
-              {
-                  RGB8, 
-                  BayerRG8,
-                  BayerRG12Packed, 
-                  BayerGB12Packed, 
-                  BayerGB8 
-                };
-
-std::string ExposureAutoStr[3] =
-                            {"Off", "Once", "Continues"};
-
-std::string GammaSlectorStr[3] = 
-                            {"User", "sRGB", "Off"};
-std::string GainAutoStr[3] =  
-                            {"Off", "Once", "Continues"};
-
-float image_scale = 1.0;
-
-int trigger_enable = 1;
-
-
-bool download_img = false;
-
-std::string image_save_dir_;
-
-
-static inline time_stamp *InvalidTimeStampPtr()
+static int64_t GetSystemTimeNs()
 {
-  return reinterpret_cast<time_stamp *>(MAP_FAILED);
+    return
+        std::chrono::duration_cast<
+            std::chrono::nanoseconds>(
+                std::chrono::system_clock::now()
+                    .time_since_epoch())
+            .count();
 }
 
-static inline bool IsValidTimeStampPtr()
+static void SignalHandler(
+    int signal)
 {
-  return pointt != nullptr && pointt != InvalidTimeStampPtr();
-}
-
-static bool PrepareCameraRawSaveDirectory()
-{
-    if (image_save_dir_.empty())
+    if (signal == SIGINT)
     {
-        RCLCPP_ERROR( g_node->get_logger(), "CameraRawSavePath is empty.");
+        exit_flag =
+            1;
+    }
+}
+
+
+
+static void SetupSignalHandler()
+{
+    struct sigaction handler;
+
+
+    memset(
+        &handler,
+        0,
+        sizeof(handler));
+
+
+    handler.sa_handler =
+        SignalHandler;
+
+
+    sigemptyset(
+        &handler.sa_mask);
+
+
+    handler.sa_flags =
+        0;
+
+
+    sigaction(
+        SIGINT,
+        &handler,
+        nullptr);
+}
+
+
+// ============================================================
+// 创建Camera RAW保存目录
+// ============================================================
+
+static bool PrepareRawDirectory(
+    const std::string &path)
+{
+    if (path.empty())
+    {
+        std::cerr
+            << "CameraRawSavePath is empty."
+            << std::endl;
 
         return false;
     }
@@ -121,1305 +149,1466 @@ static bool PrepareCameraRawSaveDirectory()
     std::error_code ec;
 
 
-    std::filesystem::create_directories( image_save_dir_, ec);
+    std::filesystem::create_directories(
+        path,
+        ec);
 
 
     if (ec)
     {
-        RCLCPP_ERROR( g_node->get_logger(), "Create camera raw directory failed: %s, error=%s", image_save_dir_.c_str(), ec.message().c_str());
+        std::cerr
+            << "Create camera raw directory failed: "
+            << path
+            << ", error="
+            << ec.message()
+            << std::endl;
 
         return false;
     }
 
 
-    RCLCPP_INFO(
-        g_node->get_logger(), "Camera raw save directory: %s", image_save_dir_.c_str());
+    return true;
+}
+
+static bool PrintDeviceInfo(
+    MV_CC_DEVICE_INFO *device)
+{
+    if (device == nullptr)
+    {
+        return false;
+    }
+
+
+
+    if (
+        device->nTLayerType
+        ==
+        MV_GIGE_DEVICE)
+    {
+        const int ip1 =
+            (
+                device
+                    ->SpecialInfo
+                    .stGigEInfo
+                    .nCurrentIp
+                &
+                0xff000000)
+            >>
+            24;
+
+
+        const int ip2 =
+            (
+                device
+                    ->SpecialInfo
+                    .stGigEInfo
+                    .nCurrentIp
+                &
+                0x00ff0000)
+            >>
+            16;
+
+
+        const int ip3 =
+            (
+                device
+                    ->SpecialInfo
+                    .stGigEInfo
+                    .nCurrentIp
+                &
+                0x0000ff00)
+            >>
+            8;
+
+
+        const int ip4 =
+            device
+                ->SpecialInfo
+                .stGigEInfo
+                .nCurrentIp
+            &
+            0x000000ff;
+
+
+        std::cout
+            << "Device Model Name: "
+            << device
+                   ->SpecialInfo
+                   .stGigEInfo
+                   .chModelName
+            << std::endl;
+
+
+        std::cout
+            << "IP: "
+            << ip1
+            << "."
+            << ip2
+            << "."
+            << ip3
+            << "."
+            << ip4
+            << std::endl;
+
+
+        std::cout
+            << "Serial Number: "
+            << device
+                   ->SpecialInfo
+                   .stGigEInfo
+                   .chSerialNumber
+            << std::endl;
+    }
+    else if (
+        device->nTLayerType
+        ==
+        MV_USB_DEVICE)
+    {
+        std::cout
+            << "Device Model Name: "
+            << device
+                   ->SpecialInfo
+                   .stUsb3VInfo
+                   .chModelName
+            << std::endl;
+
+
+        std::cout
+            << "Serial Number: "
+            << device
+                   ->SpecialInfo
+                   .stUsb3VInfo
+                   .chSerialNumber
+            << std::endl;
+    }
+    else
+    {
+        return false;
+    }
+
 
     return true;
 }
 
-// static bool PrepareImageSaveDirectory()
-// {
-//   if(image_save_dir_.empty())
-//   {
-//     cerr<< "imageSaveDir is empty" << endl;
-//   }
-
-//   error_code ec;
-
-//   std::filesystem::create_directories(image_save_dir_,ec);
-
-//   if(ec)
-//   {
-//     cerr<< "Create Image directory  failed :" 
-//         << image_save_dir_.c_str()
-//         << ec.message().c_str()
-//         <<endl; 
-//   }
-
-//   cout  << "camera iamge save directory: "
-//         << image_save_dir_.c_str()
-//         << endl;
-
-//   return true;
-// }
 
 
-
-bool PrintDeviceInfo(MV_CC_DEVICE_INFO* pstMVDevInfo)
+static std::string GetSerialNumber(
+    MV_CC_DEVICE_INFO *device)
 {
-
-  //打印设备信息
-  if (NULL == pstMVDevInfo)
-  {
-    printf("The Pointer of pstMVDevInfo is NULL!\n");
-    return false;
-  }
+    if (device == nullptr)
+    {
+        return "";
+    }
 
 
-  if (pstMVDevInfo->nTLayerType == MV_GIGE_DEVICE)
-  {
-    int nIp1 = ((pstMVDevInfo->SpecialInfo.stGigEInfo.nCurrentIp & 0xff000000) >> 24);
-    int nIp2 = ((pstMVDevInfo->SpecialInfo.stGigEInfo.nCurrentIp & 0x00ff0000) >> 16);
-    int nIp3 = ((pstMVDevInfo->SpecialInfo.stGigEInfo.nCurrentIp & 0x0000ff00) >> 8);
-    int nIp4 = (pstMVDevInfo->SpecialInfo.stGigEInfo.nCurrentIp & 0x000000ff);
+    if (
+        device->nTLayerType
+        ==
+        MV_USB_DEVICE)
+    {
+        return std::string(
+            reinterpret_cast<char *>(
+                device
+                    ->SpecialInfo
+                    .stUsb3VInfo
+                    .chSerialNumber));
+    }
 
-    printf("Device Model Name: %s\n", pstMVDevInfo->SpecialInfo.stGigEInfo.chModelName);
-    printf("CurrentIp: %d.%d.%d.%d\n", nIp1, nIp2, nIp3, nIp4);
-    printf("SerialNumber: %s\n", pstMVDevInfo->SpecialInfo.stGigEInfo.chSerialNumber);
-  }
-  else if (pstMVDevInfo->nTLayerType == MV_USB_DEVICE)
-  {
-    printf("Device Model Name: %s\n", pstMVDevInfo->SpecialInfo.stUsb3VInfo.chModelName);
-    printf("SerialNumber: %s\n", pstMVDevInfo->SpecialInfo.stUsb3VInfo.chSerialNumber);
-  }
-  else
-  {
-    printf("Not support.\n");
-  }
-  return true;
+
+    if (
+        device->nTLayerType
+        ==
+        MV_GIGE_DEVICE)
+    {
+        return std::string(
+            reinterpret_cast<char *>(
+                device
+                    ->SpecialInfo
+                    .stGigEInfo
+                    .chSerialNumber));
+    }
+
+
+    return "";
 }
 
 
-//设置相机参数
-void setParams(void *handle, const std::string &Params_file) 
+static bool ConfigureCameraFormat(
+    void *handle,
+    int &pixel_format_index,
+    int trigger_enable)
 {
-  cv::FileStorage Params(Params_file, cv::FileStorage::READ);
+    int ret =
+        MV_OK;
 
-  if (!Params.isOpened())
-  {
-    string msg = "Failed to open settings file at:" + Params_file;
+    if (trigger_enable)
+    {
+        ret =
+            MV_CC_SetEnumValue(
+                handle,
+                "TriggerMode",
+                1);
 
-    RCLCPP_ERROR_STREAM(g_node->get_logger(), msg.c_str());
 
-    exit(-1);
-  }
+        if (ret != MV_OK)
+        {
+            std::cerr
+                << "Set TriggerMode ON failed: 0x"
+                << std::hex
+                << ret
+                << std::dec
+                << std::endl;
+
+            return false;
+        }
 
 
-  image_scale = Params["image_scale"];   
+        // STM32外部脉冲接Line0
+        ret =
+            MV_CC_SetEnumValue(
+                handle,
+                "TriggerSource",
+                MV_TRIGGER_SOURCE_LINE0);
 
-  if (image_scale < 0.1) image_scale = 1;
 
-  int ExposureTimeLower = Params["AutoExposureTimeLower"];
-  int ExposureTimeUpper = Params["AutoExposureTimeUpper"];
-  int ExposureTime = Params["ExposureTime"];
-  int ExposureAutoMode = Params["ExposureAutoMode"];
-  int GainAuto = Params["GainAuto"];
-  float Gain = Params["Gain"];
-  float Gamma = Params["Gamma"];
-  int GammaSlector = Params["GammaSelector"];
-  int nRet;
+        if (ret != MV_OK)
+        {
+            std::cerr
+                << "Set TriggerSource Line0 failed: 0x"
+                << std::hex
+                << ret
+                << std::dec
+                << std::endl;
 
-  // 设置曝光模式
-  nRet = MV_CC_SetExposureAutoMode(handle, ExposureAutoMode);
-      std::string msg = "Set ExposureAutoMode: " + ExposureAutoStr[ExposureAutoMode];
+            return false;
+        }
 
-  if (MV_OK == nRet) {
-    RCLCPP_INFO_STREAM(g_node->get_logger(), msg.c_str());
-  } else {
-    if(ExposureAutoMode == 2) {
-      RCLCPP_WARN_STREAM(g_node->get_logger(), "Fail to set Exposure Auto Mode to Continues");
+
+        std::cout
+            << "TriggerMode ON, source Line0."
+            << std::endl;
     }
-    else {
-      RCLCPP_INFO_STREAM(g_node->get_logger(), msg.c_str());
+    else
+    {
+        ret =
+            MV_CC_SetEnumValue(
+                handle,
+                "TriggerMode",
+                0);
+
+
+        if (ret != MV_OK)
+        {
+            std::cerr
+                << "Set TriggerMode OFF failed: 0x"
+                << std::hex
+                << ret
+                << std::dec
+                << std::endl;
+
+            return false;
+        }
+
+
+        std::cout
+            << "TriggerMode OFF."
+            << std::endl;
     }
-  }
 
-  // 如果是自动曝光
-  if (ExposureAutoMode == 2) {
-    nRet = MV_CC_SetAutoExposureTimeLower(handle, ExposureTimeLower);
-    if (MV_OK == nRet) {
-      std::string msg =
-          "Set Exposure Time Lower: " + std::to_string(ExposureTimeLower) +
-          "us";
-      RCLCPP_INFO_STREAM(g_node->get_logger(), msg.c_str());
-    } else {
-      RCLCPP_ERROR_STREAM(g_node->get_logger(), "Fail to set Exposure Time Lower");
+    if (
+        pixel_format_index < 0
+        ||
+        pixel_format_index >=
+            static_cast<int>(
+                PIXEL_FORMAT.size()))
+    {
+        std::cerr
+            << "Invalid PixelFormat index="
+            << pixel_format_index
+            << ", use BayerGB8(index=4)."
+            << std::endl;
+
+
+        pixel_format_index =
+            4;
     }
-    nRet = MV_CC_SetAutoExposureTimeUpper(handle, ExposureTimeUpper);
-    if (MV_OK == nRet) {
-      std::string msg =
-          "Set Exposure Time Upper: " + std::to_string(ExposureTimeUpper) +
-          "us";
-      RCLCPP_INFO_STREAM(g_node->get_logger(), msg.c_str());
-    } else {
-      RCLCPP_ERROR_STREAM(g_node->get_logger(), "Fail to set Exposure Time Upper");
+
+
+    // ========================================================
+    // 设置Camera真正输出的数据格式
+    //
+    // 以后camera.raw保存的就是这里输出的原始字节。
+    // ========================================================
+
+    ret =
+        MV_CC_SetEnumValue(
+            handle,
+            "PixelFormat",
+            static_cast<unsigned int>(
+                PIXEL_FORMAT[
+                    pixel_format_index]));
+
+
+    if (ret != MV_OK)
+    {
+        std::cerr
+            << "Set PixelFormat failed: 0x"
+            << std::hex
+            << ret
+            << std::dec
+            << std::endl;
+
+        return false;
     }
-  }
 
-  // 如果是固定曝光
-  if (ExposureAutoMode == 0) {
-    nRet = MV_CC_SetExposureTime(handle, ExposureTime);
-    if (MV_OK == nRet) {
-      std::string msg =
-          "Set Exposure Time: " + std::to_string(ExposureTime) + "us";
-      RCLCPP_INFO_STREAM(g_node->get_logger(), msg.c_str());
-    } else {
-      RCLCPP_ERROR_STREAM(g_node->get_logger(), "Fail to set Exposure Time");
-    }
-  }
 
-  nRet = MV_CC_SetEnumValue(handle, "GainAuto", GainAuto);
+    std::cout
+        << "PixelFormat index="
+        << pixel_format_index
+        << ", value=0x"
+        << std::hex
+        << static_cast<unsigned int>(
+               PIXEL_FORMAT[
+                   pixel_format_index])
+        << std::dec
+        << std::endl;
 
-  if (MV_OK == nRet) {
-    std::string msg = "Set Gain Auto: " + GainAutoStr[GainAuto];
-    RCLCPP_INFO_STREAM(g_node->get_logger(), msg.c_str());
-  } else {
-    RCLCPP_ERROR_STREAM(g_node->get_logger(), "Fail to set Gain auto mode");
-  }
 
-  if (GainAuto == 0) {
-    nRet = MV_CC_SetGain(handle, Gain);
-    if (MV_OK == nRet) {
-      std::string msg = "Set Gain: " + std::to_string(Gain);
-      RCLCPP_INFO_STREAM(g_node->get_logger(), msg.c_str());
-    } else {
-      RCLCPP_ERROR_STREAM(g_node->get_logger(), "Fail to set Gain");
-    }
-  }
-
-  nRet = MV_CC_SetGammaSelector(handle, GammaSlector);
-  if (MV_OK == nRet) {
-    std::string msg = "Set GammaSlector: " + GammaSlectorStr[GammaSlector];
-    RCLCPP_INFO_STREAM(g_node->get_logger(), msg.c_str());
-  } else {
-    RCLCPP_ERROR_STREAM(g_node->get_logger(), "Fail to set GammaSlector");
-  }
-
-  nRet = MV_CC_SetGamma(handle, Gamma);
-  if (MV_OK == nRet) {
-    std::string msg = "Set Gamma: " + std::to_string(Gamma);
-    RCLCPP_INFO_STREAM(g_node->get_logger(), msg.c_str());
-  } else {
-    RCLCPP_ERROR_STREAM(g_node->get_logger(), "Fail to set Gamma");
-  }
+    return true;
 }
 
-void SignalHandler(int signal) {
-  if (signal == SIGINT) {  // 捕捉 Ctrl + C 触发的 SIGINT 信号
-    fprintf(stderr, "\nReceived Ctrl+C, exiting...\n");
-    exit_flag = true;    // 设置退出标志
-  }
-}
-
-void SetupSignalHandler() {
-  struct sigaction sigIntHandler;
-  sigIntHandler.sa_handler = SignalHandler; // 设置处理函数
-  sigemptyset(&sigIntHandler.sa_mask);      // 清空信号屏蔽集
-  sigIntHandler.sa_flags = 0;
-  sigaction(SIGINT, &sigIntHandler, NULL);
-}
-
-
-static bool InitCameraForContinuousGrab(void *handle, int &pixel_format_index, int trigger_mode)
-{
-  int nRet = MV_OK;
-
-  // 2. 设置触发模式。连续自由采集时必须关闭 TriggerMode。
-  if (trigger_mode) 
-  {
-    nRet = MV_CC_SetEnumValue(handle, "TriggerMode", 1);
-
-
-    if (MV_OK != nRet) {
-      RCLCPP_ERROR(g_node->get_logger(),
-                   "Set TriggerMode ON failed, nRet = 0x%x",
-                   nRet);
-      return false;
-    }
-
-    nRet = MV_CC_SetEnumValue(handle, "TriggerSource", MV_TRIGGER_SOURCE_LINE0);
-
-    if (MV_OK != nRet) {
-      RCLCPP_ERROR(g_node->get_logger(),
-                   "Set TriggerSource Line0 failed, nRet = 0x%x",
-                   nRet);
-      return false;
-    }
-
-    RCLCPP_INFO(g_node->get_logger(),
-                "Set TriggerMode ON, TriggerSource Line0 success");
-  } else {
-    nRet = MV_CC_SetEnumValue(handle, "TriggerMode", 0);
-    if (MV_OK != nRet) {
-      RCLCPP_ERROR(g_node->get_logger(),
-                   "Set TriggerMode OFF failed, nRet = 0x%x",
-                   nRet);
-      return false;
-    }
-
-    RCLCPP_INFO(g_node->get_logger(),
-                "Set TriggerMode OFF success");
-  }
-
-  // 3. 检查 PixelFormat 下标，非法时强制使用 BayerGB8。
-  if (pixel_format_index < 0 ||
-      pixel_format_index >= static_cast<int>(PIXEL_FORMAT.size())) 
-  {
-    RCLCPP_WARN(g_node->get_logger(),
-                "Invalid PixelFormat index: %d, force use BayerGB8 index 4",
-                pixel_format_index);
-    pixel_format_index = 4;
-  }
-
-  //设置相机输出格式
-  nRet = MV_CC_SetEnumValue(handle,
-                            "PixelFormat",
-                            static_cast<unsigned int>(PIXEL_FORMAT[pixel_format_index]));
-  if (MV_OK != nRet) {
-    RCLCPP_ERROR(g_node->get_logger(),
-                 "Set PixelFormat failed, index = %d, value = 0x%x, nRet = 0x%x",
-                 pixel_format_index,
-                 static_cast<unsigned int>(PIXEL_FORMAT[pixel_format_index]),
-                 nRet);
-    return false;
-  }
-
-  RCLCPP_INFO(g_node->get_logger(),
-              "Set PixelFormat success, index = %d, value = 0x%x",
-              pixel_format_index,
-              static_cast<unsigned int>(PIXEL_FORMAT[pixel_format_index]));
-
-
-  return true;
-}
 
 // ============================================================
-// 相机工作线程
-//
-// download_img == true:
-//
-// MV_CC_GetOneFrameTimeout
-//          ↓
-//        pData
-//          ↓
-//   原始二进制直接写.raw
-//
-// 不进行任何图像转换。
-//
-//
-// download_img == false:
-//
-// MV_CC_GetOneFrameTimeout
-//          ↓
-// MV_CC_ConvertPixelType
-//          ↓
-//         RGB
-//          ↓
-//        resize
-//          ↓
-//      cv_bridge
-//          ↓
-//      ROS publish
+// 设置曝光/Gain/Gamma
 // ============================================================
-static void *WorkThread(void *pUser) 
+
+static bool ConfigureCameraParams(
+    void *handle,
+    const cv::FileStorage &params)
 {
-  RCLCPP_INFO(g_node->get_logger(), "WorkThread started.");
-
-  int nRet = MV_OK;
-
-  //参数结构体
-  MVCC_INTVALUE stParam;
-
-  memset(&stParam, 0, sizeof(MVCC_INTVALUE));
-  
-  nRet = MV_CC_GetIntValue(pUser, "PayloadSize", &stParam);
+    const int exposure_auto_mode =
+        params["ExposureAutoMode"];
 
 
-  if (MV_OK != nRet) {
-    RCLCPP_ERROR(g_node->get_logger(),
-                 "Get PayloadSize failed, nRet = 0x%x",
-                 nRet);
-    return nullptr;
-  }
+    const int exposure_time =
+        params["ExposureTime"];
 
-  RCLCPP_INFO(g_node->get_logger(),
-              "PayloadSize = %d",
-              stParam.nCurValue);
 
-  //相机一帧的信息
+    const int exposure_lower =
+        params["AutoExposureTimeLower"];
 
-  // //pixelformat转换参数
-  // MV_CC_PIXEL_CONVERT_PARAM stConvertParam = {0};
 
-  //图像缓存，src_buffer_size用于存储原始图像数据缓冲区大下，rgb_buffer是用于存储转换后的图像数据缓冲区
-  const unsigned int src_buffer_size = stParam.nCurValue ;
-  unsigned int rgb_buffer_size = 0;
+    const int exposure_upper =
+        params["AutoExposureTimeUpper"];
 
-  //分配缓冲区的内存
-  unsigned char *pData = static_cast<unsigned char *>(malloc(src_buffer_size));
-  unsigned char *pDataForRGB = nullptr; 
 
-  if (pData == nullptr ) 
-  {
-    RCLCPP_ERROR(g_node->get_logger(), "Image buffer malloc failed.");
-    if (pData) {
-      free(pData);
-    }
-    // if (pDataForRGB) {
-    //   free(pDataForRGB);
-    // }
-    return nullptr;
-  }
-  
-  if(!download_img)
-  {
-    rgb_buffer_size = stParam.nCurValue * 3;
-    pDataForRGB = static_cast<unsigned char *> (malloc(rgb_buffer_size));
+    const int gain_auto =
+        params["GainAuto"];
 
-    if(pDataForRGB == nullptr)
-      {
-        std::cerr<< "RGB buffer malloc failed" << std::endl;
 
-        free(pData);
+    const float gain =
+        params["Gain"];
 
-        return nullptr;
-      }
-  }
 
-  //raw帧metadata文件
-  std::ofstream frame_info_file;
+    const int gamma_selector =
+        params["GammaSelector"];
 
-  if(download_img)
-  {
-    const std::string frame_info_path = ( 
-                          std::filesystem::path(image_save_dir_)/"frame_info.csv"
-                        ).string();
-    frame_info_file.open(frame_info_path,std::ios::out | std::ios::trunc);
 
-    if(!frame_info_file.is_open())
-      {
-        std::cout << "OPen frame_info.csv failed :" << frame_info_path.c_str();
+    const float gamma =
+        params["Gamma"];
 
-        free(pData);
 
-        if(pDataForRGB != nullptr)
-          {
-            free(pDataForRGB);
-          }
-      
-        return nullptr;
-      }
+    int ret =
+        MV_OK;
 
-      frame_info_file << "frame_count," << "sdk_frame," << "width," <<"height," <<"frame_len," <<"pixel_type" <<"\n";
-      
-      frame_info_file.flush();
 
-      std::cout<<"frame info file :" << frame_info_path.c_str();
+    // ========================================================
+    // Exposure
+    // ========================================================
 
-  }
+    ret =
+        MV_CC_SetExposureAutoMode(
+            handle,
+            exposure_auto_mode);
 
-  MV_FRAME_OUT_INFO_EX stImageInfo = {0};
 
-  //当前图像成功获取到的图片数量
-  int frame_count = 0;
-
-  //连续获取超时的数量
-  int timeout_count = 0;
-
-  //camera 相机主循环
-  while (!exit_flag && rclcpp::ok()) {
-
-    //清空上一帧的数据
-    memset(&stImageInfo, 0, sizeof(MV_FRAME_OUT_INFO_EX));
-
-    //获取当前一帧的数据，1000是超时时间
-    nRet = MV_CC_GetOneFrameTimeout(
-        pUser,
-        pData,
-        src_buffer_size,
-        &stImageInfo,
-        1000);
-
-    if (nRet != MV_OK) {
-      timeout_count++;
-
-      RCLCPP_WARN_THROTTLE(
-          g_node->get_logger(),
-          *g_node->get_clock(),  //节点的时间函数，在这里是2000毫秒打印一次
-          2000,
-          "MV_CC_GetOneFrameTimeout failed, nRet = 0x%x, timeout_count = %d, frame_count = %d",
-          nRet,
-          timeout_count,
-          frame_count);
-
-      continue;
-    }
-
-    frame_count++;
-    timeout_count = 0;
-
-    RCLCPP_INFO_THROTTLE(
-        g_node->get_logger(),
-        *g_node->get_clock(),
-        2000,
-        "Get frame success, frame_count = %d, width = %d, height = %d, frame_len = %d, pixel_type = 0x%lx",
-        frame_count,
-        stImageInfo.nWidth,
-        stImageInfo.nHeight,
-        stImageInfo.nFrameLen,
-        static_cast<unsigned long>(stImageInfo.enPixelType));
-
-    if(download_img)
+    if (ret != MV_OK)
     {
-      std::ostringstream file_name_stream;
+        std::cerr
+            << "Set ExposureAutoMode failed: 0x"
+            << std::hex
+            << ret
+            << std::dec
+            << std::endl;
+    }
 
-      file_name_stream << "frame_" << std::setw(8) << std::setfill('0') << frame_count << "_sdk_" << std::setw(10) << std::setfill('0') 
-                                                                                      <<stImageInfo.nFrameNum <<".raw";
-                                                                              
-      const std::string raw_file_path = (std::filesystem::path(image_save_dir_)/ file_name_stream.str()).string();
-    
-      std::ofstream raw_file(raw_file_path,std::ios::binary | std::ios::out | std::ios::trunc );
 
-      if(!raw_file.is_open())
+    // 自动曝光
+    if (exposure_auto_mode == 2)
+    {
+        ret =
+            MV_CC_SetAutoExposureTimeLower(
+                handle,
+                exposure_lower);
+
+
+        if (ret != MV_OK)
         {
-          std::cerr<< "open raw file failed" << raw_file_path.c_str() << std::endl;
-
-          continue;
+            std::cerr
+                << "Set AutoExposureTimeLower failed."
+                << std::endl;
         }
-    
-      
-
-            // =================================================
-            // 最核心的一行
-            //
-            // 直接把Camera SDK给出的pData写入文件。
-            //
-            // 不转换任何格式。
-            //
-            // 必须使用：
-            //
-            // stImageInfo.nFrameLen
-            //
-            // 因为：
-            //
-            // src_buffer_size
-            //
-            // 是buffer容量，
-            //
-            // nFrameLen
-            //
-            // 才是这一帧真正有效数据长度。
-            // =================================================
-
-      raw_file.write( reinterpret_cast<const char *>(pData),static_cast<std::streamsize>(stImageInfo.nFrameLen));
-
-      if(!raw_file.good())
-      {
-        std::cerr<<"write raw frame failed" << raw_file_path.c_str() <<std::endl;
-        raw_file.close();
-        continue;
-      }
-
-      raw_file.close();
-
-      if (frame_info_file.is_open())
-          {
-              frame_info_file << frame_count << "," << stImageInfo.nFrameNum << ","
-                  << stImageInfo.nWidth << "," << stImageInfo.nHeight << ","
-                  << stImageInfo.nFrameLen << "," << "0x" << std::hex
-                  << static_cast<unsigned long>( stImageInfo.enPixelType) << std::dec << "\n";
 
 
-              // 每一帧马上flush
-              //
-              // 即使程序异常退出，
-              // 前面metadata也基本不会丢失。
-              frame_info_file.flush();
-          }
+        ret =
+            MV_CC_SetAutoExposureTimeUpper(
+                handle,
+                exposure_upper);
 
-      RCLCPP_INFO_THROTTLE(
-            g_node->get_logger(), *g_node->get_clock(), 2000,
-            "RAW saved, frame=%d, sdk_frame=%u, bytes=%u",
-            frame_count, stImageInfo.nFrameNum, stImageInfo.nFrameLen);
-      continue;
+
+        if (ret != MV_OK)
+        {
+            std::cerr
+                << "Set AutoExposureTimeUpper failed."
+                << std::endl;
+        }
     }
-      
-    rclcpp::Time rcv_time = g_node->now();
 
-
-    if (trigger_enable && IsValidTimeStampPtr() && pointt->low != 0) 
+    // 固定曝光
+    else if (exposure_auto_mode == 0)
     {
-      //使用雷达保存在本地的共享时间
-      rcv_time = rclcpp::Time(pointt->low, RCL_ROS_TIME);
-    } else 
-    {
-      //赋予当前的ros2时间
-      rcv_time = g_node->now();
+        ret =
+            MV_CC_SetExposureTime(
+                handle,
+                exposure_time);
 
-      RCLCPP_INFO_THROTTLE( g_node->get_logger(), *g_node->get_clock(),
-          2000, "use ros time"); 
+
+        if (ret != MV_OK)
+        {
+            std::cerr
+                << "Set ExposureTime failed."
+                << std::endl;
+        }
     }
-    
-
-    //当前这一帧实际需要的字节数
-    const unsigned int dst_buffer_size =
-        stImageInfo.nWidth * stImageInfo.nHeight * 3;
-
-    //如果当前帧的图像大小处理大于分配的缓存，则报错无存储缓存空间
-    if (dst_buffer_size > rgb_buffer_size) 
-    {
-      RCLCPP_ERROR_THROTTLE( g_node->get_logger(), *g_node->get_clock(), 2000,
-          "RGB buffer too small, need = %u, have = %u",
-          dst_buffer_size, rgb_buffer_size);
-      continue;
-    }
-
-    MV_CC_PIXEL_CONVERT_PARAM stConvertParam;
-
-    //重置转换参数，这一段是为了像素格式的转换函数准备参数
-    memset( 
-          &stConvertParam, 0, sizeof(MV_CC_PIXEL_CONVERT_PARAM)
-          );
-
-    //告诉图像当前的原始参数
-    stConvertParam.nWidth = stImageInfo.nWidth;
-    stConvertParam.nHeight = stImageInfo.nHeight;
-
-    //原始数据的缓存地址，放在哪里，即从 pData 指向的内存中读取原始图像。
-    stConvertParam.pSrcData = pData;
-
-    //原始数据的字节大小，即缓存中这一帧的有效原始数据长度
-    stConvertParam.nSrcDataLen = stImageInfo.nFrameLen;
-
-    //告诉SDK原始图像是什么格式
-    stConvertParam.enSrcPixelType = stImageInfo.enPixelType;
-
-    //告诉sdk我要转换成什么格式
-    stConvertParam.enDstPixelType = PixelType_Gvsp_RGB8_Packed;
-
-    //转换后的图像数据放哪里
-    stConvertParam.pDstBuffer = pDataForRGB;
-    
-    //告诉sdk目标缓冲区的大小
-    stConvertParam.nDstBufferSize = dst_buffer_size;
-
-    //执行图像的转换
-    nRet = MV_CC_ConvertPixelType(pUser, &stConvertParam);
-
-    if (MV_OK != nRet)
-     {
-      RCLCPP_ERROR_THROTTLE(
-          g_node->get_logger(), *g_node->get_clock(),
-          2000,
-          "MV_CC_ConvertPixelType failed, nRet = 0x%x, src_pixel_type = 0x%lx",
-          nRet, static_cast<unsigned long>(stImageInfo.enPixelType));
-	    continue;
-     }
-
-
-
-        // ====================================================
-        // 构造OpenCV RGB图像
-        //
-        // srcImage保持Camera原始分辨率。
-        // ====================================================
-
-    //用 pDataForRGB 这块已经存在的 RGB 图像内存，创建一个 OpenCV 的 cv::Mat 图像对象。
-    cv::Mat srcImage(stImageInfo.nHeight, //图像的高度
-                     stImageInfo.nWidth,  //图像的宽度
-                     CV_8UC3,            //像素的格式
-                     pDataForRGB);       //图像数据作所在的内存地址
-
-
-    cv::Mat publishImage;
-
-
-    if (image_scale > 0.0 && std::abs(image_scale - 1.0) > 1e-6) {
-      cv::resize(
-                 srcImage, publishImage,
-                 cv::Size(static_cast<int>(srcImage.cols * image_scale),
-                          static_cast<int>(srcImage.rows * image_scale)),
-                 0, 0, cv::INTER_LINEAR);
-    } else {
-      publishImage = srcImage;
-    }
-
-    std_msgs::msg::Header header;
-    header.stamp = rcv_time;
-    header.frame_id = "camera_frame";
-
-    auto msg = cv_bridge::CvImage(header, "rgb8", publishImage).toImageMsg();
-
-    pub.publish(msg);
-
-
-
-    RCLCPP_INFO_THROTTLE(
-        g_node->get_logger(),
-        *g_node->get_clock(),
-        2000,
-        "Published /image_raw, width = %u, height = %u",
-        msg->width,
-        msg->height);
-  }
-
-      // ========================================================
-    // 释放RAW buffer
-    // ========================================================
-  if(frame_info_file.is_open())
-    {
-      frame_info_file.flush();
-
-      frame_info_file.close();
-    }
-
-
-  if (pData != nullptr)
-  {
-      free(
-          pData);
-
-
-      pData =
-          nullptr;
-  }
 
 
     // ========================================================
-    // 释放RGB buffer
+    // Gain
     // ========================================================
 
-  if (pDataForRGB != nullptr)
-  {
-      free(
-          pDataForRGB);
+    ret =
+        MV_CC_SetEnumValue(
+            handle,
+            "GainAuto",
+            gain_auto);
 
 
-      pDataForRGB =
-          nullptr;
-  }
-  
-  RCLCPP_INFO(g_node->get_logger(), "WorkThread exited.");
-  return nullptr;
+    if (ret != MV_OK)
+    {
+        std::cerr
+            << "Set GainAuto failed."
+            << std::endl;
+    }
+
+
+    if (gain_auto == 0)
+    {
+        ret =
+            MV_CC_SetGain(
+                handle,
+                gain);
+
+
+        if (ret != MV_OK)
+        {
+            std::cerr
+                << "Set Gain failed."
+                << std::endl;
+        }
+    }
+
+
+    // ========================================================
+    // Gamma
+    // ========================================================
+
+    ret =
+        MV_CC_SetGammaSelector(
+            handle,
+            gamma_selector);
+
+
+    if (ret != MV_OK)
+    {
+        std::cerr
+            << "Set GammaSelector failed."
+            << std::endl;
+    }
+
+
+    ret =
+        MV_CC_SetGamma(
+            handle,
+            gamma);
+
+
+    if (ret != MV_OK)
+    {
+        std::cerr
+            << "Set Gamma failed."
+            << std::endl;
+    }
+
+
+    return true;
 }
 
-int main(int argc, char **argv) {
 
-  
-  // ROS 2 初始化
-  rclcpp::init(argc, argv);
-  g_node = rclcpp::Node::make_shared("mvs_trigger");
+// ============================================================
+// main
+// ============================================================
 
-  // ros::init(argc, argv, "mvs_trigger");
- 
-  int nRet = MV_OK; 
-  //创建tcpdummp管理对象
-  TcpdumpCapture tcpdump;
-  //参数文件
-  std::string Params_file ;
-
-  if(argc > 1)
-  {
-    Params_file = std::string(argv[1]);
-  }
-  else
-  {
-    Params_file = std::string(CMAKE_CURRENT_SOURCE_DIR) + "/config/Params.yaml";
-  }
-    
-
-  //打开参数文件
-  cv::FileStorage Params(Params_file, cv::FileStorage::READ);
-
-  if (!Params.isOpened()) {
-    string msg = "Failed to open settings file at:" + Params_file;
-
-    RCLCPP_ERROR_STREAM(g_node->get_logger(), msg.c_str());
-
-    rclcpp::shutdown();
-
-    exit(-1);
-  }
-
-  trigger_enable = 
-                Params["TriggerEnable"];
-
-  std::string expect_serial_number = 
-                Params["SerialNumber"];
-
-  std::string pub_topic = 
-                Params["TopicName"];
-
-  int PixelFormat = 
-                Params["PixelFormat"];
-
-
-
-  int download_img_value = 0;
-
-  if(!Params["download_img"].empty())
-    {
-      Params["download_img"] >> download_img_value;
-    }
-    
-  download_img = (download_img_value != 0);
-
-  if(download_img)
-    {
-      if(!Params["CameraRawSavePath"].empty())
-        {
-          Params["ImageSaveDir"] >> image_save_dir_;
-        }
-
-      if(image_save_dir_.empty())
-        {
-          std::cout<< "IamgeSaveDir is empty" << std::endl;
-          rclcpp::shutdown();
-          return -1;
-        }
-
-      if(!PrepareCameraRawSaveDirectory())
-        {
-          rclcpp::shutdown();
-          return -1;
-        }
-
-        std::cout << "use tcpdump capture pcap and download img"<< std::endl;
-    }else
-      {
-        std::cout<<"use ros publisb img"<<std::endl;
-      }
-
-
-    if(!download_img)
-      {
-        pub = image_transport::create_publisher(g_node.get(),pub_topic);
-        std::cout<< "ros image publisher created, topic is : " << pub_topic.c_str(); 
-      }else
-      {
-        std::cout << "ros image publisher disabled" << std::endl;
-      }
-
-
-    
-    
-    // ========================================================
-    // timeshare
-    //
-    // download_img=false：
-    //
-    //      完全使用原来的timeshare逻辑
-    //
-    // download_img=true：
-    //
-    //      不发布ROS Header，
-    //      所以不需要timeshare。
-    // ========================================================
-    
-    
-
-
-    if(!download_img)
-      {
-        const char *user_name = getenv("USER");
-
-        if(user_name == nullptr)
-          {
-            user_name = getenv("LOGNAME");
-          }
-
-        if(user_name == nullptr)
-          {
-            std::cout << "can't get USER/LOGNAME , disable timeshare timetamp" << std::endl;
-            pointt = InvalidTimeStampPtr();
-          }else
-          {
-            std::string path_for_time_stamp = "/home/" + std::string(user_name) + "/timeshare";
-            
-            int fd = open( path_for_time_stamp.c_str(), O_RDWR);
-
-            if (fd < 0)
-              {
-                std::cerr<<"open timeshared failed"<<std::endl;
-
-                pointt = InvalidTimeStampPtr();
-              }else
-              {
-                pointt = reinterpret_cast<time_stamp *>(
-                      mmap(NULL,sizeof(time_stamp),PROT_READ | PROT_WRITE,MAP_SHARED,fd,0));
-                
-                if (pointt == InvalidTimeStampPtr())
-                  {
-                    std::cerr<<"mmap timeshared faild" << std::endl;
-                  }
-                  close(fd);
-              }
-          }
-      }
-
+int main(
+    int argc,
+    char **argv)
+{
     SetupSignalHandler();
 
-    MV_CC_DEVICE_INFO_LIST stDeviceList;
-
-    memset(&stDeviceList,0,sizeof(MV_CC_DEVICE_INFO_LIST));
-    nRet = MV_CC_EnumDevices(MV_GIGE_DEVICE | MV_USB_DEVICE, &stDeviceList);
-
-    if(MV_OK !=nRet)
-      {
-        std::cerr<<"MV_CC_EnumDevices fail! nRet is :" << nRet << std::endl; 
-        rclcpp::shutdown();
-        return -1;
-      }
-
-    // ========================================================
-    // 打印找到的Camera
-    // ========================================================
+    std::string params_file;
 
 
-    if (stDeviceList.nDeviceNum > 0)
+    if (argc > 1)
     {
-        for (unsigned int i = 0;i <stDeviceList.nDeviceNum; i++)
-          {
-              printf( "[device %d]:\n",i);
-
-
-              MV_CC_DEVICE_INFO *pDeviceInfo =  stDeviceList.pDeviceInfo[i];
-
-              if (pDeviceInfo == NULL)
-              {
-                  printf( "Device info is NULL for device %d\n", i);
-
-                  rclcpp::shutdown();
-
-                  return -1;
-              }
-
-              PrintDeviceInfo( pDeviceInfo);
-          }
-    }else
+        params_file =
+            argv[1];
+    }
+    else
     {
-        printf( "Find No Devices!\n");
+        params_file =
+            std::string(
+                CMAKE_CURRENT_SOURCE_DIR)
+            +
+            "/config/params_2.yaml";
+    }
 
-        rclcpp::shutdown();
+
+    cv::FileStorage params(
+        params_file,
+        cv::FileStorage::READ);
+
+
+    if (!params.isOpened())
+    {
+        std::cerr
+            << "Open params failed: "
+            << params_file
+            << std::endl;
 
         return -1;
     }
 
-    bool find_expect_camera = false;
 
-    unsigned int nIndex = 0;
+    // ========================================================
+    // Camera参数
+    // ========================================================
 
-        // 多个相机时按SerialNumber选择
-    if (stDeviceList.nDeviceNum > 1)
+    std::string serial_number;
+
+
+    if (!params["SerialNumber"].empty())
     {
-        if (expect_serial_number.empty())
+        params["SerialNumber"]
+            >>
+            serial_number;
+    }
+
+
+    int trigger_enable =
+        params["TriggerEnable"];
+
+
+    int pixel_format_index =
+        params["PixelFormat"];
+
+
+    // ========================================================
+    // Camera RAW保存路径
+    // ========================================================
+
+    std::string camera_raw_path;
+
+
+    if (!params["CameraRawSavePath"].empty())
+    {
+        params["CameraRawSavePath"]
+            >>
+            camera_raw_path;
+    }
+
+
+    if (!PrepareRawDirectory(
+            camera_raw_path))
+    {
+        return -1;
+    }
+
+
+    // RAW主文件名
+    std::string camera_raw_name =
+        "camera.raw";
+
+
+    if (!params["CameraRawFileName"].empty())
+    {
+        params["CameraRawFileName"]
+            >>
+            camera_raw_name;
+    }
+
+
+    // metadata文件
+    std::string frame_info_name =
+        "frame_info.csv";
+
+
+    if (!params["CameraFrameInfoName"].empty())
+    {
+        params["CameraFrameInfoName"]
+            >>
+            frame_info_name;
+    }
+
+
+    // ========================================================
+    // 每多少帧flush一次
+    //
+    // 1：
+    //      每帧flush，安全性最高
+    //
+    // 10：
+    //      磁盘效率更好
+    // ========================================================
+
+    int flush_every_n_frames =
+        10;
+
+
+    if (!params["CameraFlushEveryNFrames"].empty())
+    {
+        params["CameraFlushEveryNFrames"]
+            >>
+            flush_every_n_frames;
+    }
+
+
+    if (flush_every_n_frames <= 0)
+    {
+        flush_every_n_frames =
+            10;
+    }
+
+
+    // ========================================================
+    // 完整RAW和CSV路径
+    // ========================================================
+
+    const std::string camera_raw_file_path =
+        (
+            std::filesystem::path(
+                camera_raw_path)
+            /
+            camera_raw_name
+        ).string();
+
+
+    const std::string frame_info_file_path =
+        (
+            std::filesystem::path(
+                camera_raw_path)
+            /
+            frame_info_name
+        ).string();
+
+
+    // ========================================================
+    // 先打开Camera RAW文件
+    //
+    // 整个采集过程中只open一次。
+    //
+    // 不再每帧创建文件。
+    // ========================================================
+
+    std::ofstream camera_raw_file(
+        camera_raw_file_path,
+        std::ios::binary
+        |
+        std::ios::out
+        |
+        std::ios::trunc);
+
+
+    if (!camera_raw_file.is_open())
+    {
+        std::cerr
+            << "Open camera raw file failed: "
+            << camera_raw_file_path
+            << std::endl;
+
+        return -1;
+    }
+
+
+    // ========================================================
+    // metadata
+    // ========================================================
+
+    std::ofstream frame_info_file(
+        frame_info_file_path,
+        std::ios::out
+        |
+        std::ios::trunc);
+
+
+    if (!frame_info_file.is_open())
+    {
+        std::cerr
+            << "Open frame info failed: "
+            << frame_info_file_path
+            << std::endl;
+
+        return -1;
+    }
+
+
+    // ========================================================
+    // CSV：
+    //
+    // frame_count:
+    //      本程序成功接收到的第几帧
+    //
+    // sdk_frame:
+    //      海康SDK nFrameNum
+    //
+    // file_offset:
+    //      当前帧在camera.raw中的起始位置
+    //
+    // frame_len:
+    //      从file_offset开始需要读取多少字节
+    //
+    // host_receive_ns:
+    //      主机成功收到这一帧后的系统时间
+    // ========================================================
+
+    frame_info_file
+        << "frame_count,"
+        << "sdk_frame,"
+        << "width,"
+        << "height,"
+        << "frame_len,"
+        << "pixel_type,"
+        << "file_offset,"
+        << "host_receive_ns"
+        << "\n";
+
+
+    // ========================================================
+    // 枚举Camera
+    // ========================================================
+
+    MV_CC_DEVICE_INFO_LIST device_list;
+
+
+    memset(
+        &device_list,
+        0,
+        sizeof(device_list));
+
+
+    int ret =
+        MV_CC_EnumDevices(
+            MV_GIGE_DEVICE
+            |
+            MV_USB_DEVICE,
+            &device_list);
+
+
+    if (
+        ret != MV_OK
+        ||
+        device_list.nDeviceNum == 0)
+    {
+        std::cerr
+            << "No camera found or EnumDevices failed."
+            << std::endl;
+
+        return -1;
+    }
+
+
+    // 打印所有Camera
+    for (
+        unsigned int i = 0;
+        i < device_list.nDeviceNum;
+        ++i)
+    {
+        std::cout
+            << "\n[Camera "
+            << i
+            << "]"
+            << std::endl;
+
+
+        PrintDeviceInfo(
+            device_list.pDeviceInfo[i]);
+    }
+
+
+    // ========================================================
+    // Camera选择
+    // ========================================================
+
+    unsigned int camera_index =
+        0;
+
+
+    if (device_list.nDeviceNum > 1)
+    {
+        bool found =
+            false;
+
+
+        for (
+            unsigned int i = 0;
+            i < device_list.nDeviceNum;
+            ++i)
         {
-            RCLCPP_ERROR(  g_node->get_logger(),  "Expected serial number is empty!");
-
-            rclcpp::shutdown();
-
-            return -1;
-        }
-
-        for (  unsigned int i = 0;i < stDeviceList.nDeviceNum; i++)
-          {
-            if (stDeviceList.pDeviceInfo[i] == NULL)
-              {
-                printf("Device info is NULL for device %d\n",i);
-
-                continue;
-              }
-
-            std::string serial_number;
-
-            // USB Camera
-            if (stDeviceList.pDeviceInfo[i]->nTLayerType == MV_USB_DEVICE)
-              {
-                serial_number = std::string( reinterpret_cast<char *>( stDeviceList.pDeviceInfo[i]->SpecialInfo.stUsb3VInfo.chSerialNumber));
-              }
-
-            // GigE Camera
-            else if ( stDeviceList.pDeviceInfo[i]->nTLayerType == MV_GIGE_DEVICE)
+            if (
+                GetSerialNumber(
+                    device_list.pDeviceInfo[i])
+                ==
+                serial_number)
             {
-                serial_number = std::string( reinterpret_cast<char *>( stDeviceList.pDeviceInfo[i]->SpecialInfo.stGigEInfo.chSerialNumber));
-            }
-            else
-            {
-                printf( "Unknown device type!\n");
+                camera_index =
+                    i;
 
-                continue;
-            }
 
-            if (serial_number.empty())
-            {
-                printf( "Serial number is empty for device %d\n", i);
+                found =
+                    true;
 
-                continue;
-            }
-
-            //如果获取的序列号是指定的序列号则标记找到相机
-            if ( expect_serial_number == serial_number)
-            {
-                find_expect_camera = true;
-
-                nIndex = i;
 
                 break;
             }
         }
 
-        if (!find_expect_camera)
-        {
-            std::string msg = "Can not find the camera with serial number " + expect_serial_number;
 
-            RCLCPP_ERROR_STREAM( g_node->get_logger(), msg.c_str());
-            
-            rclcpp::shutdown();
+        if (!found)
+        {
+            std::cerr
+                << "Cannot find camera serial: "
+                << serial_number
+                << std::endl;
 
             return -1;
         }
     }
-    else
-    {
-        // 只有一个Camera时直接选择
-        nIndex = 0;
-    }
 
 
     // ========================================================
-    // 创建Camera Handle
+    // Create Handle
     // ========================================================
 
-    void *handle = nullptr;
-    nRet =
-        MV_CC_CreateHandle( &handle, stDeviceList.pDeviceInfo[ nIndex]);
+    void *handle =
+        nullptr;
 
 
-    if (MV_OK != nRet)
+    ret =
+        MV_CC_CreateHandle(
+            &handle,
+            device_list.pDeviceInfo[
+                camera_index]);
+
+
+    if (ret != MV_OK)
     {
-        printf( "MV_CC_CreateHandle fail! nRet [%x]\n", nRet);
-
-        rclcpp::shutdown();
+        std::cerr
+            << "CreateHandle failed."
+            << std::endl;
 
         return -1;
     }
 
-        // ========================================================
-    // 打开Camera
+
+    // ========================================================
+    // Open Camera
     // ========================================================
 
-    nRet = MV_CC_OpenDevice(handle);
+    ret =
+        MV_CC_OpenDevice(
+            handle);
 
-    if (MV_OK != nRet)
+
+    if (ret != MV_OK)
     {
-        printf( "MV_CC_OpenDevice fail! nRet [%x]\n", nRet);
+        std::cerr
+            << "OpenDevice failed."
+            << std::endl;
 
-        MV_CC_DestroyHandle(handle);
 
-        handle = NULL;
+        MV_CC_DestroyHandle(
+            handle);
 
-        rclcpp::shutdown();
-
-        return -1;
-    }
-    // ========================================================
-    // 初始化Camera触发模式和PixelFormat
-    // ========================================================
-
-    if (
-        !InitCameraForContinuousGrab( handle, PixelFormat, trigger_enable))
-      {
-        RCLCPP_ERROR( g_node->get_logger(), "InitCameraForContinuousGrab failed.");
-
-        MV_CC_CloseDevice( handle);
-
-        MV_CC_DestroyHandle( handle);
-
-        handle = NULL;
-
-        rclcpp::shutdown();
 
         return -1;
     }
 
-    // ========================================================
-    // 设置曝光、Gain、Gamma等Camera参数
-    // ========================================================
 
-    setParams( handle, Params_file);
-
-   // ========================================================
-    //
-    // download_img == true
-    //
-    // 先启动tcpdump
-    //
-    // tcpdump参数：
-    //
-    // TcpdumpInterface
-    // TcpdumpPcapPath
-    // TcpdumpPcapName
-    // TcpdumpFilter
-    //
-    // 全部在tcpdump_capture.hpp中从相同YAML读取。
-    //
+    // ========================================================
+    // Camera格式和触发
     // ========================================================
 
-    if (download_img)
+    if (!ConfigureCameraFormat(
+            handle,
+            pixel_format_index,
+            trigger_enable))
     {
-        // 读取tcpdump参数
-        if (!tcpdump.loadParams(Params))
-        {
-            RCLCPP_ERROR( g_node->get_logger(), "Load tcpdump Params failed.");
-
-            MV_CC_CloseDevice( handle);
-
-            MV_CC_DestroyHandle( handle);
-
-            handle = NULL;
-
-            rclcpp::shutdown();
-
-            return -1;
-        }
-
-      if (!tcpdump.start())
-        {
-            RCLCPP_ERROR( g_node->get_logger(), "Start tcpdump failed.");
-
-            MV_CC_CloseDevice( handle);
-
-            MV_CC_DestroyHandle( handle);
-
-            handle = NULL;
-
-            rclcpp::shutdown();
-
-            return -1;
-        }
-
-        RCLCPP_INFO( g_node->get_logger(), "tcpdump started successfully, " "now start camera grabbing.");
-    }
-
-    RCLCPP_INFO( g_node->get_logger(), "Finish all Params set! Start grabbing...");
+        MV_CC_CloseDevice(
+            handle);
 
 
-    nRet = MV_CC_StartGrabbing( handle);
+        MV_CC_DestroyHandle(
+            handle);
 
-    // ========================================================
-    // Camera启动失败
-    // ========================================================
-
-    if (MV_OK != nRet)
-    {
-        RCLCPP_ERROR( g_node->get_logger(), "MV_CC_StartGrabbing failed, nRet = 0x%x", nRet);
-
-        // 下载模式下停止tcpdump
-        if (download_img)
-        {
-            tcpdump.stop();
-
-            tcpdump.join();
-        }
-
-
-        MV_CC_CloseDevice( handle);
-
-        MV_CC_DestroyHandle( handle);
-
-        handle = NULL;
-
-        rclcpp::shutdown();
 
         return -1;
     }
 
-    RCLCPP_INFO( g_node->get_logger(), "MV_CC_StartGrabbing success");
+
+    ConfigureCameraParams(
+        handle,
+        params);
+
 
     // ========================================================
-    // 创建Camera WorkThread
+    // PayloadSize
     // ========================================================
 
-    pthread_t nThreadID = 0;
+    MVCC_INTVALUE payload;
 
 
-    nRet = pthread_create( &nThreadID, NULL, WorkThread, handle);
+    memset(
+        &payload,
+        0,
+        sizeof(payload));
 
-                // ========================================================
-    // Camera线程创建失败
-    // ========================================================
 
-    if (nRet != 0)
+    ret =
+        MV_CC_GetIntValue(
+            handle,
+            "PayloadSize",
+            &payload);
+
+
+    if (ret != MV_OK)
     {
-        RCLCPP_ERROR( g_node->get_logger(), "Camera WorkThread create failed, ret=%d", nRet);
-
-        // 停止Camera SDK
-        MV_CC_StopGrabbing( handle);
-
-        // 下载模式同时停止tcpdump
-        if (download_img)
-        {
-            tcpdump.stop();
-
-            tcpdump.join();
-        }
+        std::cerr
+            << "Get PayloadSize failed."
+            << std::endl;
 
 
-        MV_CC_CloseDevice( handle);
+        MV_CC_CloseDevice(
+            handle);
 
 
-        MV_CC_DestroyHandle( handle);
+        MV_CC_DestroyHandle(
+            handle);
 
-
-        handle = NULL;
-
-        rclcpp::shutdown();
 
         return -1;
     }
 
-        // ========================================================
-    // 主线程循环
+
+    // ========================================================
+    // 整个程序只创建一次RAW接收buffer
     // ========================================================
 
-    rclcpp::Rate loop_rate (10);
+    std::vector<unsigned char> raw_buffer(
+        static_cast<std::size_t>(
+            payload.nCurValue));
 
-    while ( !exit_flag && rclcpp::ok())
-    {
-        // ====================================================
-        // 原ROS模式保持原来的spin_some()
-        // ====================================================
 
-        if (!download_img)
-        {
-            rclcpp::spin_some(
-                g_node);
-        }
-
-        // download_img=true时没有Image Topic需要spin，
-        // 主线程只保持程序运行。
-        loop_rate.sleep();
-    }
+    std::cout
+        << "PayloadSize="
+        << payload.nCurValue
+        << " bytes"
+        << std::endl;
 
 
     // ========================================================
-    // Ctrl+C以后开始退出
-    // ========================================================
-
-    exit_flag = true;
-
-
-      // ========================================================
-    // 先停止Camera
-    // ========================================================
-
-    if (handle != NULL)
-    {
-        RCLCPP_INFO( g_node->get_logger(), "Before MV_CC_StopGrabbing");
-
-        nRet = MV_CC_StopGrabbing( handle);
-
-        RCLCPP_INFO( g_node->get_logger(), "After MV_CC_StopGrabbing, nRet = 0x%x", nRet);
-    }
-
-
-    // ========================================================
-    // 等待Camera WorkThread退出
-    // ========================================================
-
-    if (nThreadID)
-    {
-        pthread_join( nThreadID, NULL);
-
-        RCLCPP_INFO( g_node->get_logger(), "Camera worker thread joined.");
-    }
-
-
-    // ========================================================
-    // download_img=true
+    // TCPDUMP
     //
-    // Camera完全停止以后再停止tcpdump。
-    //
-    // 这样PCAP开始时间早于Camera，
-    // PCAP结束时间晚于Camera。
+    // 无pthread。
     // ========================================================
 
-    if (download_img)
+    TcpdumpCapture tcpdump;
+
+
+    if (!tcpdump.loadParams(
+            params))
     {
-        // 给tcpdump发送SIGINT
+        std::cerr
+            << "Load tcpdump params failed."
+            << std::endl;
+
+
+        MV_CC_CloseDevice(
+            handle);
+
+
+        MV_CC_DestroyHandle(
+            handle);
+
+
+        return -1;
+    }
+
+
+    // ========================================================
+    // 先启动LiDAR PCAP
+    // ========================================================
+
+    if (!tcpdump.start())
+    {
+        std::cerr
+            << "Start tcpdump failed."
+            << std::endl;
+
+
+        MV_CC_CloseDevice(
+            handle);
+
+
+        MV_CC_DestroyHandle(
+            handle);
+
+
+        return -1;
+    }
+
+
+    // ========================================================
+    // tcpdump运行后，
+    // 再启动Camera。
+    // ========================================================
+
+    ret =
+        MV_CC_StartGrabbing(
+            handle);
+
+
+    if (ret != MV_OK)
+    {
+        std::cerr
+            << "Start Camera failed."
+            << std::endl;
+
+
         tcpdump.stop();
 
-
-        // 等待tcpdump正常flush并关闭PCAP
-        tcpdump.join();
+        tcpdump.wait();
 
 
-        RCLCPP_INFO( g_node->get_logger(), "Tcpdump stopped.");
+        MV_CC_CloseDevice(
+            handle);
 
 
-        RCLCPP_INFO( g_node->get_logger(), "Camera images saved in: %s", image_save_dir_.c_str());
+        MV_CC_DestroyHandle(
+            handle);
 
 
-        RCLCPP_INFO( g_node->get_logger(), "LiDAR PCAP saved in: %s", tcpdump.pcapFile().c_str());
+        return -1;
     }
 
+
+    std::cout
+        << "\n======================================"
+        << std::endl;
+
+
+    std::cout
+        << "LiDAR PCAP + Camera RAW capture started"
+        << std::endl;
+
+
+    std::cout
+        << "Camera RAW : "
+        << camera_raw_file_path
+        << std::endl;
+
+
+    std::cout
+        << "Frame Info : "
+        << frame_info_file_path
+        << std::endl;
+
+
+    std::cout
+        << "LiDAR PCAP : "
+        << tcpdump.pcapFile()
+        << std::endl;
+
+
+    std::cout
+        << "Press Ctrl+C to stop"
+        << std::endl;
+
+
+    std::cout
+        << "======================================\n"
+        << std::endl;
+
+
     // ========================================================
-    // 关闭Camera设备
+    // Camera采集
     // ========================================================
 
-    if (handle != NULL)
+    uint64_t frame_count =
+        0;
+
+
+    uint32_t last_sdk_frame =
+        0;
+
+
+    bool have_last_sdk_frame =
+        false;
+
+
+    MV_FRAME_OUT_INFO_EX frame_info;
+
+
+    while (!exit_flag)
     {
-        RCLCPP_INFO( g_node->get_logger(), "Before MV_CC_CloseDevice");
+        // ====================================================
+        // 如果tcpdump异常退出，
+        //
+        // Camera也停止记录。
+        //
+        // 避免最后生成一段只有Camera、
+        // 没有LiDAR PCAP的数据。
+        // ====================================================
+
+        if (!tcpdump.isRunning())
+        {
+            std::cerr
+                << "tcpdump exited unexpectedly, "
+                << "stop camera capture."
+                << std::endl;
+
+            break;
+        }
 
 
-        nRet = MV_CC_CloseDevice( handle);
+        memset(
+            &frame_info,
+            0,
+            sizeof(frame_info));
 
 
-        RCLCPP_INFO( g_node->get_logger(), "After MV_CC_CloseDevice, nRet = 0x%x", nRet);
+        // ====================================================
+        // Camera RAW
+        //
+        // ====================================================
+
+        ret =
+            MV_CC_GetOneFrameTimeout(
+                handle,
+                raw_buffer.data(),
+                static_cast<unsigned int>(
+                    raw_buffer.size()),
+                &frame_info,
+                1000);
 
 
-        RCLCPP_INFO( g_node->get_logger(), "Before MV_CC_DestroyHandle");
+        if (ret != MV_OK)
+        {
+            // 外部触发模式下没有触发时，
+            // timeout并不一定代表严重错误。
+            continue;
+        }
 
 
-        nRet = MV_CC_DestroyHandle( handle);
+        // 获取到数据后的主机时间
+        const int64_t host_receive_ns =
+            GetSystemTimeNs();
 
 
-        RCLCPP_INFO( g_node->get_logger(), "After MV_CC_DestroyHandle, nRet = 0x%x", nRet);
+        frame_count++;
 
 
-        handle = NULL;
+        // ====================================================
+        // 检查SDK帧号是否连续
+        // ========================================================
+
+        if (have_last_sdk_frame)
+        {
+            const uint32_t expected =
+                last_sdk_frame
+                +
+                1;
+
+
+            if (
+                frame_info.nFrameNum
+                !=
+                expected)
+            {
+                std::cerr
+                    << "[WARN] Camera SDK frame discontinuity: "
+                    << "previous="
+                    << last_sdk_frame
+                    << ", current="
+                    << frame_info.nFrameNum
+                    << std::endl;
+            }
+        }
+
+
+        last_sdk_frame =
+            frame_info.nFrameNum;
+
+
+        have_last_sdk_frame =
+            true;
+
+
+        // ====================================================
+        // 安全检查
+        // ========================================================
+
+        if (
+            frame_info.nFrameLen
+            >
+            raw_buffer.size())
+        {
+            std::cerr
+                << "Invalid frame length: "
+                << frame_info.nFrameLen
+                << " > buffer "
+                << raw_buffer.size()
+                << std::endl;
+
+            break;
+        }
+
+
+        // ====================================================
+        // 当前帧在camera.raw中的开始位置
+        // ========================================================
+
+        const std::streamoff file_offset =
+            static_cast<std::streamoff>(
+                camera_raw_file.tellp());
+
+
+        if (file_offset < 0)
+        {
+            std::cerr
+                << "camera.raw tellp() failed."
+                << std::endl;
+
+            break;
+        }
+
+
+        // ====================================================
+        // 直接写Camera SDK原始数据
+        //
+        // 核心只有这一层：
+        //
+        // raw_buffer.data()
+        // +
+        // frame_info.nFrameLen
+        // ========================================================
+
+        camera_raw_file.write(
+            reinterpret_cast<const char *>(
+                raw_buffer.data()),
+            static_cast<std::streamsize>(
+                frame_info.nFrameLen));
+
+
+        if (!camera_raw_file.good())
+        {
+            std::cerr
+                << "Write camera.raw failed."
+                << std::endl;
+
+            break;
+        }
+
+
+        // ====================================================
+        // 保存帧索引
+        // ========================================================
+
+        frame_info_file
+            << frame_count
+            << ","
+
+            << frame_info.nFrameNum
+            << ","
+
+            << frame_info.nWidth
+            << ","
+
+            << frame_info.nHeight
+            << ","
+
+            << frame_info.nFrameLen
+            << ","
+
+            << "0x"
+            << std::hex
+            << static_cast<unsigned long>(
+                   frame_info.enPixelType)
+            << std::dec
+            << ","
+
+            << file_offset
+            << ","
+
+            << host_receive_ns
+
+            << "\n";
+
+
+        // ====================================================
+        // 定期flush
+        //
+        // 避免每帧都flush造成过多系统调用。
+        // ========================================================
+
+        if (
+            frame_count
+            %
+            static_cast<uint64_t>(
+                flush_every_n_frames)
+            ==
+            0)
+        {
+            camera_raw_file.flush();
+
+            frame_info_file.flush();
+        }
+
+
+        // ====================================================
+        // 降低终端打印开销
+        //
+        // 每10帧打印一次。
+        // ========================================================
+
+        if (
+            frame_count
+            %
+            10
+            ==
+            0)
+        {
+            std::cout
+                << "Camera frame="
+                << frame_count
+
+                << ", sdk="
+                << frame_info.nFrameNum
+
+                << ", bytes="
+                << frame_info.nFrameLen
+
+                << ", offset="
+                << file_offset
+
+                << std::endl;
+        }
     }
+
+
     // ========================================================
-    // 释放timeshare
+    // 停止顺序
     //
-    // download_img=true时pointt无效，
-    // 所以不会进入。
+    // 1 Camera
+    // 2 flush RAW
+    // 3 tcpdump SIGINT
+    // 4 waitpid
     // ========================================================
 
-    if (IsValidTimeStampPtr())
-    {
-        munmap( pointt, sizeof( time_stamp));
-
-        pointt = InvalidTimeStampPtr();
-    }
+    std::cout
+        << "\nStopping capture..."
+        << std::endl;
 
 
-    // ========================================================
-    // 关闭ROS2
-    // ========================================================
+    // Camera先停
+    MV_CC_StopGrabbing(
+        handle);
 
-    rclcpp::shutdown();
+
+    // RAW完整落盘
+    camera_raw_file.flush();
+
+    frame_info_file.flush();
+
+
+    camera_raw_file.close();
+
+    frame_info_file.close();
+
+
+    // LiDAR最后停止
+    tcpdump.stop();
+
+    tcpdump.wait();
+
+
+    // Camera关闭
+    MV_CC_CloseDevice(
+        handle);
+
+
+    MV_CC_DestroyHandle(
+        handle);
+
+
+    handle =
+        nullptr;
+
+
+    std::cout
+        << "\nCapture finished."
+        << std::endl;
+
+
+    std::cout
+        << "Camera frames : "
+        << frame_count
+        << std::endl;
+
+
+    std::cout
+        << "Camera RAW    : "
+        << camera_raw_file_path
+        << std::endl;
+
+
+    std::cout
+        << "Frame index   : "
+        << frame_info_file_path
+        << std::endl;
+
+
+    std::cout
+        << "LiDAR PCAP    : "
+        << tcpdump.pcapFile()
+        << std::endl;
 
 
     return 0;

@@ -1,14 +1,11 @@
 #pragma once
 
-#include <atomic>
 #include <string>
 #include <vector>
 #include <sstream>
 #include <iostream>
 #include <filesystem>
 #include <cstring>
-
-#include <pthread.h>
 
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -21,371 +18,137 @@
 #include <opencv2/opencv.hpp>
 
 
-// posix_spawnp() 启动子进程时继承当前进程环境变量
+
 extern char **environ;
 
 
 // ============================================================
 // TcpdumpCapture
 //
-// 功能：
-// 1. 从 YAML 读取 tcpdump 参数
-// 2. 启动 tcpdump 子进程
-// 3. 保存 PCAP
-// 4. Ctrl+C 时通过 SIGINT 正常关闭 tcpdump
 //
-// 不创建 session 目录。
-// PCAP 保存目录、PCAP 名称完全由 YAML 指定。
+// 程序结构：
+//
+// main进程
+//    │
+//    ├── posix_spawnp()
+//    │       │
+//    │       ↓
+//    │    tcpdump子进程
+//    │       │
+//    │       ↓
+//    │    lidar.pcap
+//    │
+//    ↓
+// Camera采集
+
 // ============================================================
 
 class TcpdumpCapture
 {
 public:
 
+    // ========================================================
+    // 构造函数
+    // ========================================================
+
     TcpdumpCapture()
-        : thread_id_{},
-          thread_created_(false),
-          pid_(-1),
-          running_(false),
-          stop_requested_(false)
+        : pid_(-1)
     {
     }
 
 
     // 禁止复制
-    TcpdumpCapture(const TcpdumpCapture &) = delete;
+    TcpdumpCapture(
+        const TcpdumpCapture &) = delete;
 
-    TcpdumpCapture &operator=(const TcpdumpCapture &) = delete;
+
+    TcpdumpCapture &operator=(
+        const TcpdumpCapture &) = delete;
 
 
     ~TcpdumpCapture()
     {
         stop();
-        join();
+
+        wait();
     }
 
-
-    // ========================================================
-    // 从 YAML 读取参数
-    // ========================================================
-
-    bool loadParams(const cv::FileStorage &params)
+    bool loadParams(
+        const cv::FileStorage &params)
     {
-        // ----------------------------------------------------
-        // 1. LiDAR 网口
-        //
-        // TcpdumpInterface: "enp1s0"
-        // ----------------------------------------------------
+        // ====================================================
+        // 网口
+        // ====================================================
 
         if (!params["TcpdumpInterface"].empty())
         {
-            params["TcpdumpInterface"] >> interface_;
+            params["TcpdumpInterface"]
+                >>
+                interface_;
         }
+
 
         if (interface_.empty())
         {
             std::cerr
-                << "[TcpdumpCapture] TcpdumpInterface is empty."
+                << "[TcpdumpCapture] "
+                << "TcpdumpInterface is empty."
                 << std::endl;
 
             return false;
         }
 
 
-        // ----------------------------------------------------
-        // 2. PCAP 保存目录
-        //
-        // TcpdumpPcapPath: "/home/cat/data/lidar"
-        // ----------------------------------------------------
+        // ====================================================
+        // PCAP保存路径
+        // ====================================================
 
         if (!params["TcpdumpPcapPath"].empty())
         {
-            params["TcpdumpPcapPath"] >> pcap_path_;
+            params["TcpdumpPcapPath"]
+                >>
+                pcap_path_;
         }
+
 
         if (pcap_path_.empty())
         {
             std::cerr
-                << "[TcpdumpCapture] TcpdumpPcapPath is empty."
+                << "[TcpdumpCapture] "
+                << "TcpdumpPcapPath is empty."
                 << std::endl;
 
             return false;
         }
 
 
-        // ----------------------------------------------------
-        // 3. PCAP 文件名
-        //
-        // TcpdumpPcapName: "lidar.pcap"
-        // ----------------------------------------------------
+        // ====================================================
+        // PCAP文件名称
+        // ====================================================
 
         if (!params["TcpdumpPcapName"].empty())
         {
-            params["TcpdumpPcapName"] >> pcap_name_;
+            params["TcpdumpPcapName"]
+                >>
+                pcap_name_;
         }
+
 
         if (pcap_name_.empty())
         {
             std::cerr
-                << "[TcpdumpCapture] TcpdumpPcapName is empty."
+                << "[TcpdumpCapture] "
+                << "TcpdumpPcapName is empty."
                 << std::endl;
 
             return false;
         }
 
 
-        // ----------------------------------------------------
-        // 4. tcpdump 过滤条件
-        //
-        // TcpdumpFilter: "udp"
-        //
-        // 也可以：
-        //
-        // TcpdumpFilter: "udp port 56301"
-        // ----------------------------------------------------
+        // ====================================================
+        // 创建PCAP目录
+        // ====================================================
 
-        if (!params["TcpdumpFilter"].empty())
-        {
-            params["TcpdumpFilter"] >> filter_;
-        }
-
-        if (filter_.empty())
-        {
-            filter_ = "udp";
-        }
-
-
-        // ----------------------------------------------------
-        // 5. 拼接完整 PCAP 路径
-        //
-        // /home/cat/data/lidar
-        // +
-        // lidar.pcap
-        //
-        // =
-        //
-        // /home/cat/data/lidar/lidar.pcap
-        // ----------------------------------------------------
-
-        pcap_file_ =
-            (
-                std::filesystem::path(pcap_path_)
-                /
-                pcap_name_
-            ).string();
-
-
-        // 创建 YAML 指定的 PCAP 保存目录
-        if (!preparePcapDirectory())
-        {
-            return false;
-        }
-
-
-        // 打印参数
-        std::cout
-            << "[TcpdumpCapture] config loaded"
-            << std::endl;
-
-        std::cout
-            << "  interface : "
-            << interface_
-            << std::endl;
-
-        std::cout
-            << "  pcap path : "
-            << pcap_path_
-            << std::endl;
-
-        std::cout
-            << "  pcap name : "
-            << pcap_name_
-            << std::endl;
-
-        std::cout
-            << "  pcap file : "
-            << pcap_file_
-            << std::endl;
-
-        std::cout
-            << "  filter    : "
-            << filter_
-            << std::endl;
-
-
-        return true;
-    }
-
-
-    // ========================================================
-    // 启动 tcpdump
-    //
-    // 路径已经全部从 YAML 得到，
-    // 所以 start() 不需要参数。
-    // ========================================================
-
-    bool start()
-    {
-        if (running_.load())
-        {
-            std::cerr
-                << "[TcpdumpCapture] tcpdump already running."
-                << std::endl;
-
-            return false;
-        }
-
-
-        stop_requested_.store(false);
-
-        running_.store(false);
-
-        pid_.store(-1);
-
-
-        // 创建 tcpdump 管理线程
-        const int ret =
-            pthread_create(
-                &thread_id_,
-                nullptr,
-                &TcpdumpCapture::ThreadEntry,
-                this);
-
-
-        if (ret != 0)
-        {
-            std::cerr
-                << "[TcpdumpCapture] pthread_create failed: "
-                << strerror(ret)
-                << std::endl;
-
-            return false;
-        }
-
-
-        thread_created_ = true;
-
-
-        // ----------------------------------------------------
-        // 等待 tcpdump 子进程创建
-        //
-        // 最多等待约 1 秒
-        // ----------------------------------------------------
-
-        for (int i = 0; i < 100; ++i)
-        {
-            if (pid_.load() > 0)
-            {
-                break;
-            }
-
-            usleep(10000);
-        }
-
-
-        if (pid_.load() <= 0)
-        {
-            std::cerr
-                << "[TcpdumpCapture] tcpdump start failed."
-                << std::endl;
-
-            stop();
-
-            join();
-
-            return false;
-        }
-
-
-        // 再等100ms检查是否启动后立即失败
-        usleep(100000);
-
-
-        if (!running_.load())
-        {
-            std::cerr
-                << "[TcpdumpCapture] tcpdump exited immediately."
-                << std::endl;
-
-            join();
-
-            return false;
-        }
-
-
-        std::cout
-            << "[TcpdumpCapture] tcpdump started, pid="
-            << pid_.load()
-            << std::endl;
-
-
-        return true;
-    }
-
-
-    // ========================================================
-    // 停止 tcpdump
-    //
-    // 使用 SIGINT 而不是 SIGKILL，
-    // 让 tcpdump 正常关闭 PCAP 文件。
-    // ========================================================
-
-    void stop()
-    {
-        stop_requested_.store(true);
-
-
-        const pid_t child_pid =
-            pid_.load();
-
-
-        if (child_pid > 0)
-        {
-            kill(
-                child_pid,
-                SIGINT);
-        }
-    }
-
-
-    // 等待管理线程退出
-    void join()
-    {
-        if (!thread_created_)
-        {
-            return;
-        }
-
-
-        pthread_join(
-            thread_id_,
-            nullptr);
-
-
-        thread_created_ = false;
-    }
-
-
-    bool isRunning() const
-    {
-        return running_.load();
-    }
-
-
-    const std::string &pcapFile() const
-    {
-        return pcap_file_;
-    }
-
-
-private:
-
-    // ========================================================
-    // 创建 PCAP 保存目录
-    // ========================================================
-
-    bool preparePcapDirectory()
-    {
         std::error_code ec;
 
 
@@ -397,7 +160,8 @@ private:
         if (ec)
         {
             std::cerr
-                << "[TcpdumpCapture] create PCAP directory failed: "
+                << "[TcpdumpCapture] "
+                << "Create pcap directory failed: "
                 << pcap_path_
                 << ", error="
                 << ec.message()
@@ -407,131 +171,164 @@ private:
         }
 
 
+        // ====================================================
+        // 拼接最终PCAP路径
+        //
+        // /home/cat/data/lidar
+        // +
+        // mid360.pcap
+        //
+        // =
+        //
+        // /home/cat/data/lidar/mid360.pcap
+        // ====================================================
+
+        pcap_file_ =
+            (
+                std::filesystem::path(
+                    pcap_path_)
+                /
+                pcap_name_
+            ).string();
+
+
+        std::cout
+            << "[TcpdumpCapture] config:"
+            << std::endl;
+
+
+        std::cout
+            << "  interface : "
+            << interface_
+            << std::endl;
+
+
+        std::cout
+            << "  pcap path : "
+            << pcap_path_
+            << std::endl;
+
+
+        std::cout
+            << "  pcap name : "
+            << pcap_name_
+            << std::endl;
+
+
+        std::cout
+            << "  pcap file : "
+            << pcap_file_
+            << std::endl;
+
+
         return true;
     }
 
 
-    // pthread 静态入口
-    static void *ThreadEntry(void *arg)
-    {
-        TcpdumpCapture *self =
-            static_cast<TcpdumpCapture *>(arg);
-
-
-        self->ThreadFunc();
-
-
-        return nullptr;
-    }
-
-
     // ========================================================
-    // tcpdump 真正运行线程
+    // 启动tcpdump
+    //
+    // 不创建pthread。
+    //
+    // posix_spawnp()直接创建独立Linux子进程。
     // ========================================================
 
-    void ThreadFunc()
+    bool start()
     {
-        // ----------------------------------------------------
-        // 构造命令：
-        //
-        // tcpdump
-        //   -i enp1s0
-        //   -s 0
-        //   -U
-        //   -w /home/cat/data/lidar/lidar.pcap
-        //   udp
-        //
-        // ----------------------------------------------------
+        // 已经存在tcpdump
+        if (pid_ > 0)
+        {
+            std::cerr
+                << "[TcpdumpCapture] "
+                << "tcpdump already started."
+                << std::endl;
 
-        std::vector<std::string> argument_strings;
+            return false;
+        }
 
 
-        argument_strings.emplace_back(
+        std::vector<std::string> arguments;
+
+
+        // 程序
+        arguments.emplace_back(
             "tcpdump");
 
 
-        // 指定网口
-        argument_strings.emplace_back(
+        // 网口
+        arguments.emplace_back(
             "-i");
 
-        argument_strings.emplace_back(
+
+        arguments.emplace_back(
             interface_);
 
 
-        // 抓完整数据包
-        argument_strings.emplace_back(
+        // ====================================================
+        // -s 0
+        //
+        // 不截断packet，
+        // 保存完整数据包。
+        // ====================================================
+
+        arguments.emplace_back(
             "-s");
 
-        argument_strings.emplace_back(
+
+        arguments.emplace_back(
             "0");
 
 
-        // packet-buffered
-        // 尽快把包写入PCAP
-        argument_strings.emplace_back(
+        // ====================================================
+        // -U
+        //
+        // packet-buffered输出。
+        //
+        // 让tcpdump尽快将packet写入PCAP。
+        // ====================================================
+
+        arguments.emplace_back(
             "-U");
 
 
-        // 输出文件
-        argument_strings.emplace_back(
+        // 输出PCAP
+        arguments.emplace_back(
             "-w");
 
-        argument_strings.emplace_back(
+
+        arguments.emplace_back(
             pcap_file_);
 
 
-        // ----------------------------------------------------
-        // TcpdumpFilter 允许写多个关键字：
-        //
-        // "udp"
-        //
-        // 或：
-        //
-        // "udp port 56301"
-        //
-        // 所以这里按空格拆分。
-        // ----------------------------------------------------
 
-        if (!filter_.empty())
-        {
-            std::istringstream iss(
-                filter_);
-
-
-            std::string token;
-
-
-            while (iss >> token)
-            {
-                argument_strings.emplace_back(
-                    token);
-            }
-        }
-
-
-        // string -> char*
         std::vector<char *> argv;
 
 
-        for (auto &arg : argument_strings)
+        argv.reserve(
+            arguments.size()
+            +
+            1);
+
+
+        for (auto &argument : arguments)
         {
             argv.push_back(
-                arg.data());
+                argument.data());
         }
 
 
+        // argv最后必须nullptr
         argv.push_back(
             nullptr);
 
 
-        // tcpdump子进程PID
+        // ====================================================
+        // 创建tcpdump子进程
+        // ====================================================
+
         pid_t child_pid =
             -1;
 
-
-        // ====================================================
-        // 启动tcpdump
-        // ========================================================
 
         const int ret =
             posix_spawnp(
@@ -546,116 +343,222 @@ private:
         if (ret != 0)
         {
             std::cerr
-                << "[TcpdumpCapture] posix_spawnp failed: "
+                << "[TcpdumpCapture] "
+                << "posix_spawnp failed: "
                 << strerror(ret)
                 << std::endl;
 
-
-            running_.store(false);
-
-            pid_.store(-1);
-
-
-            return;
+            return false;
         }
 
 
-        pid_.store(
-            child_pid);
+        // 保存子进程PID
+        pid_ =
+            child_pid;
+
+        usleep(
+            150000);
 
 
-        running_.store(
-            true);
+        if (!isRunning())
+        {
+            std::cerr
+                << "[TcpdumpCapture] "
+                << "tcpdump exited immediately."
+                << std::endl;
+
+            return false;
+        }
+
+
+        std::cout
+            << "[TcpdumpCapture] started."
+            << std::endl;
+
+
+        std::cout
+            << "  PID  : "
+            << pid_
+            << std::endl;
+
+
+        std::cout
+            << "  PCAP : "
+            << pcap_file_
+            << std::endl;
+
+
+        return true;
+    }
+
+
+    // ========================================================
+    // 检查tcpdump是否仍在运行
+    //
+    // 使用waitpid(..., WNOHANG)
+    //
+    // 不会阻塞Camera主线程。
+    // ========================================================
+
+    bool isRunning()
+    {
+        if (pid_ <= 0)
+        {
+            return false;
+        }
 
 
         int status =
             0;
 
 
-        // ====================================================
-        // tcpdump运行阶段
-        // ========================================================
+        const pid_t ret =
+            waitpid(
+                pid_,
+                &status,
+                WNOHANG);
 
-        while (!stop_requested_.load())
+
+        // 0：
+        //
+        // 子进程仍在运行
+        if (ret == 0)
         {
-            const pid_t wait_ret =
-                waitpid(
-                    child_pid,
-                    &status,
-                    WNOHANG);
+            return true;
+        }
 
 
-            // tcpdump自己退出
-            if (wait_ret == child_pid)
-            {
-                running_.store(false);
-
-                pid_.store(-1);
-
-
-                printExitStatus(
-                    status);
+        // tcpdump已经退出
+        if (ret == pid_)
+        {
+            printExitStatus(
+                status);
 
 
-                return;
-            }
+            pid_ =
+                -1;
 
 
-            if (
-                wait_ret < 0
-                &&
-                errno != EINTR)
+            return false;
+        }
+
+
+        // waitpid被信号中断
+        if (
+            ret < 0
+            &&
+            errno == EINTR)
+        {
+            return true;
+        }
+
+
+        // 子进程已经被其他地方回收
+        if (
+            ret < 0
+            &&
+            errno == ECHILD)
+        {
+            pid_ =
+                -1;
+
+
+            return false;
+        }
+
+
+        if (ret < 0)
+        {
+            std::cerr
+                << "[TcpdumpCapture] "
+                << "waitpid failed: "
+                << strerror(errno)
+                << std::endl;
+
+
+            pid_ =
+                -1;
+
+
+            return false;
+        }
+
+
+        return false;
+    }
+
+    void stop()
+    {
+        if (pid_ <= 0)
+        {
+            return;
+        }
+
+
+        std::cout
+            << "[TcpdumpCapture] "
+            << "send SIGINT to pid="
+            << pid_
+            << std::endl;
+
+
+        if (
+            kill(
+                pid_,
+                SIGINT)
+            !=
+            0)
+        {
+            // 如果进程已经退出
+            if (errno != ESRCH)
             {
                 std::cerr
-                    << "[TcpdumpCapture] waitpid failed: "
+                    << "[TcpdumpCapture] "
+                    << "kill(SIGINT) failed: "
                     << strerror(errno)
                     << std::endl;
-
-
-                running_.store(false);
-
-                pid_.store(-1);
-
-
-                return;
             }
-
-
-            // 100ms检查一次
-            usleep(100000);
         }
+    }
 
 
-        // ====================================================
-        // 收到stop请求
-        // ========================================================
-
-        if (kill(child_pid, 0) == 0)
+    void wait()
+    {
+        if (pid_ <= 0)
         {
-            kill(
-                child_pid,
-                SIGINT);
+            return;
         }
 
 
-        // 等待tcpdump彻底退出
+        int status =
+            0;
+
+
         while (true)
         {
-            const pid_t wait_ret =
+            const pid_t ret =
                 waitpid(
-                    child_pid,
+                    pid_,
                     &status,
                     0);
 
 
-            if (wait_ret == child_pid)
+            if (ret == pid_)
             {
-                break;
+                printExitStatus(
+                    status);
+
+
+                pid_ =
+                    -1;
+
+
+                return;
             }
 
 
             if (
-                wait_ret < 0
+                ret < 0
                 &&
                 errno == EINTR)
             {
@@ -663,40 +566,82 @@ private:
             }
 
 
-            break;
+            if (
+                ret < 0
+                &&
+                errno == ECHILD)
+            {
+                pid_ =
+                    -1;
+
+
+                return;
+            }
+
+
+            if (ret < 0)
+            {
+                std::cerr
+                    << "[TcpdumpCapture] "
+                    << "waitpid failed: "
+                    << strerror(errno)
+                    << std::endl;
+
+
+                pid_ =
+                    -1;
+
+
+                return;
+            }
         }
-
-
-        running_.store(false);
-
-        pid_.store(-1);
-
-
-        printExitStatus(
-            status);
     }
 
 
-    void printExitStatus(int status)
+    // 获取PID
+    pid_t pid() const
+    {
+        return pid_;
+    }
+
+
+    // 获取PCAP完整路径
+    const std::string &pcapFile() const
+    {
+        return pcap_file_;
+    }
+
+
+private:
+
+    // ========================================================
+    // tcpdump退出状态
+    // ========================================================
+
+    void printExitStatus(
+        int status) const
     {
         if (WIFEXITED(status))
         {
             std::cout
-                << "[TcpdumpCapture] tcpdump exited, code="
+                << "[TcpdumpCapture] "
+                << "tcpdump exited, code="
                 << WEXITSTATUS(status)
                 << std::endl;
         }
         else if (WIFSIGNALED(status))
         {
             std::cout
-                << "[TcpdumpCapture] tcpdump stopped by signal="
+                << "[TcpdumpCapture] "
+                << "tcpdump stopped by signal="
                 << WTERMSIG(status)
                 << std::endl;
         }
 
 
         std::cout
-            << "[TcpdumpCapture] PCAP saved: "
+            << "[TcpdumpCapture] "
+            << "PCAP: "
             << pcap_file_
             << std::endl;
     }
@@ -704,41 +649,23 @@ private:
 
 private:
 
-    // YAML读取：LiDAR网口
+    // LiDAR网口
     std::string interface_;
 
 
-    // YAML读取：PCAP保存目录
+    // PCAP保存目录
     std::string pcap_path_;
 
 
-    // YAML读取：PCAP文件名
+    // PCAP名称
     std::string pcap_name_;
 
 
-    // YAML读取：tcpdump过滤器
-    std::string filter_;
 
-
-    // 拼接后的完整PCAP文件路径
+    // 完整PCAP路径
     std::string pcap_file_;
 
 
-    // tcpdump管理线程
-    pthread_t thread_id_;
-
-
-    bool thread_created_;
-
-
     // tcpdump子进程PID
-    std::atomic<pid_t> pid_;
-
-
-    // tcpdump是否运行
-    std::atomic<bool> running_;
-
-
-    // 是否收到停止请求
-    std::atomic<bool> stop_requested_;
+    pid_t pid_;
 };
