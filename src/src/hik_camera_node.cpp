@@ -27,11 +27,12 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
-#include <sstream>
-#include <iomanip>
 #include <string>
+#include <fstream>
 #include <vector>
 #include <algorithm>
+#include <sstream>
+#include <iomanip>
 
 #include "tcpdump_capture.hpp"
 
@@ -96,17 +97,6 @@ bool download_img = false;
 
 std::string image_save_dir_;
 
-std::string image_save_format = "png";
-
-// PNG压缩等级
-//
-// 0：最快
-int image_png_compression = 1;
-
-// JPEG保存质量
-//
-// 0~100
-int image_jpeg_quality = 95;
 
 static inline time_stamp *InvalidTimeStampPtr()
 {
@@ -118,33 +108,61 @@ static inline bool IsValidTimeStampPtr()
   return pointt != nullptr && pointt != InvalidTimeStampPtr();
 }
 
-
-
-static bool PrepareImageSaveDirectory()
+static bool PrepareCameraRawSaveDirectory()
 {
-  if(image_save_dir_.empty())
-  {
-    cerr<< "imageSaveDir is empty" << endl;
-  }
+    if (image_save_dir_.empty())
+    {
+        RCLCPP_ERROR( g_node->get_logger(), "CameraRawSavePath is empty.");
 
-  error_code ec;
+        return false;
+    }
 
-  std::filesystem::create_directories(image_save_dir_,ec);
 
-  if(ec)
-  {
-    cerr<< "Create Image directory  failed :" 
-        << image_save_dir_.c_str()
-        << ec.message().c_str()
-        <<endl; 
-  }
+    std::error_code ec;
 
-  cout  << "camera iamge save directory: "
-        << image_save_dir_.c_str()
-        << endl;
 
-  return true;
+    std::filesystem::create_directories( image_save_dir_, ec);
+
+
+    if (ec)
+    {
+        RCLCPP_ERROR( g_node->get_logger(), "Create camera raw directory failed: %s, error=%s", image_save_dir_.c_str(), ec.message().c_str());
+
+        return false;
+    }
+
+
+    RCLCPP_INFO(
+        g_node->get_logger(), "Camera raw save directory: %s", image_save_dir_.c_str());
+
+    return true;
 }
+
+// static bool PrepareImageSaveDirectory()
+// {
+//   if(image_save_dir_.empty())
+//   {
+//     cerr<< "imageSaveDir is empty" << endl;
+//   }
+
+//   error_code ec;
+
+//   std::filesystem::create_directories(image_save_dir_,ec);
+
+//   if(ec)
+//   {
+//     cerr<< "Create Image directory  failed :" 
+//         << image_save_dir_.c_str()
+//         << ec.message().c_str()
+//         <<endl; 
+//   }
+
+//   cout  << "camera iamge save directory: "
+//         << image_save_dir_.c_str()
+//         << endl;
+
+//   return true;
+// }
 
 
 
@@ -364,6 +382,7 @@ static bool InitCameraForContinuousGrab(void *handle, int &pixel_format_index, i
     pixel_format_index = 4;
   }
 
+  //设置相机输出格式
   nRet = MV_CC_SetEnumValue(handle,
                             "PixelFormat",
                             static_cast<unsigned int>(PIXEL_FORMAT[pixel_format_index]));
@@ -388,23 +407,30 @@ static bool InitCameraForContinuousGrab(void *handle, int &pixel_format_index, i
 // ============================================================
 // 相机工作线程
 //
-// download_img == false:
-//
-//     保持原ROS发布逻辑
-//
 // download_img == true:
 //
-//     Camera
-//       ↓
-//     GetOneFrame
-//       ↓
-//     RGB转换
-//       ↓
-//     原始分辨率图片保存本地
-//       ↓
-//     continue
+// MV_CC_GetOneFrameTimeout
+//          ↓
+//        pData
+//          ↓
+//   原始二进制直接写.raw
 //
-//     不执行ROS发布。
+// 不进行任何图像转换。
+//
+//
+// download_img == false:
+//
+// MV_CC_GetOneFrameTimeout
+//          ↓
+// MV_CC_ConvertPixelType
+//          ↓
+//         RGB
+//          ↓
+//        resize
+//          ↓
+//      cv_bridge
+//          ↓
+//      ROS publish
 // ============================================================
 static void *WorkThread(void *pUser) 
 {
@@ -432,29 +458,78 @@ static void *WorkThread(void *pUser)
               stParam.nCurValue);
 
   //相机一帧的信息
-  MV_FRAME_OUT_INFO_EX stImageInfo = {0};
 
-  //pixelformat转换参数
-  MV_CC_PIXEL_CONVERT_PARAM stConvertParam = {0};
+  // //pixelformat转换参数
+  // MV_CC_PIXEL_CONVERT_PARAM stConvertParam = {0};
 
   //图像缓存，src_buffer_size用于存储原始图像数据缓冲区大下，rgb_buffer是用于存储转换后的图像数据缓冲区
-  const unsigned int src_buffer_size = stParam.nCurValue * 3;
-  const unsigned int rgb_buffer_size = stParam.nCurValue * 3;
+  const unsigned int src_buffer_size = stParam.nCurValue ;
+  unsigned int rgb_buffer_size = 0;
 
   //分配缓冲区的内存
   unsigned char *pData = static_cast<unsigned char *>(malloc(src_buffer_size));
-  unsigned char *pDataForRGB = static_cast<unsigned char *>(malloc(rgb_buffer_size));
+  unsigned char *pDataForRGB = nullptr; 
 
-  if (pData == nullptr || pDataForRGB == nullptr) {
+  if (pData == nullptr ) 
+  {
     RCLCPP_ERROR(g_node->get_logger(), "Image buffer malloc failed.");
     if (pData) {
       free(pData);
     }
-    if (pDataForRGB) {
-      free(pDataForRGB);
-    }
+    // if (pDataForRGB) {
+    //   free(pDataForRGB);
+    // }
     return nullptr;
   }
+  
+  if(!download_img)
+  {
+    rgb_buffer_size = stParam.nCurValue * 3;
+    pDataForRGB = static_cast<unsigned char *> (malloc(rgb_buffer_size));
+
+    if(pDataForRGB == nullptr)
+      {
+        std::cerr<< "RGB buffer malloc failed" << std::endl;
+
+        free(pData);
+
+        return nullptr;
+      }
+  }
+
+  //raw帧metadata文件
+  std::ofstream frame_info_file;
+
+  if(download_img)
+  {
+    const std::string frame_info_path = ( 
+                          std::filesystem::path(image_save_dir_)/"frame_info.csv"
+                        ).string();
+    frame_info_file.open(frame_info_path,std::ios::out | std::ios::trunc);
+
+    if(!frame_info_file.is_open())
+      {
+        std::cout << "OPen frame_info.csv failed :" << frame_info_path.c_str();
+
+        free(pData);
+
+        if(pDataForRGB != nullptr)
+          {
+            free(pDataForRGB);
+          }
+      
+        return nullptr;
+      }
+
+      frame_info_file << "frame_count," << "sdk_frame," << "width," <<"height," <<"frame_len," <<"pixel_type" <<"\n";
+      
+      frame_info_file.flush();
+
+      std::cout<<"frame info file :" << frame_info_path.c_str();
+
+  }
+
+  MV_FRAME_OUT_INFO_EX stImageInfo = {0};
 
   //当前图像成功获取到的图片数量
   int frame_count = 0;
@@ -505,88 +580,152 @@ static void *WorkThread(void *pUser)
         stImageInfo.nFrameLen,
         static_cast<unsigned long>(stImageInfo.enPixelType));
 
-    
-        // ====================================================
-        // download_img=false时保持原逻辑：
-        //
-        // timeshare有效：
-        //      pointt->low
-        //
-        // 否则：
-        //      g_node->now()
-        // ====================================================
-
-    //定义了一个ros2时间对象，即当前图像的时间戳
-    rclcpp::Time rcv_time;
-
-    //根据当前运行模式，决定这一帧图像的时间戳 rcv_time 到底使用“外部同步时间”还是“ROS 当前时间”。
-
-    if(!download_img)
+    if(download_img)
     {
-        if (trigger_enable && IsValidTimeStampPtr() && pointt->low != 0) 
+      std::ostringstream file_name_stream;
+
+      file_name_stream << "frame_" << std::setw(8) << std::setfill('0') << frame_count << "_sdk_" << std::setw(10) << std::setfill('0') 
+                                                                                      <<stImageInfo.nFrameNum <<".raw";
+                                                                              
+      const std::string raw_file_path = (std::filesystem::path(image_save_dir_)/ file_name_stream.str()).string();
+    
+      std::ofstream raw_file(raw_file_path,std::ios::binary | std::ios::out | std::ios::trunc );
+
+      if(!raw_file.is_open())
         {
-          //使用雷达保存在本地的共享时间
-          rcv_time = rclcpp::Time(pointt->low, RCL_ROS_TIME);
-        } else 
-        {
-          //赋予当前的ros2时间
-          rcv_time = g_node->now();
-          RCLCPP_INFO_THROTTLE(
-              g_node->get_logger(),
-              *g_node->get_clock(),
-              2000,
-              "use ros time"); 
+          std::cerr<< "open raw file failed" << raw_file_path.c_str() << std::endl;
+
+          continue;
         }
+    
+      
+
+            // =================================================
+            // 最核心的一行
+            //
+            // 直接把Camera SDK给出的pData写入文件。
+            //
+            // 不转换任何格式。
+            //
+            // 必须使用：
+            //
+            // stImageInfo.nFrameLen
+            //
+            // 因为：
+            //
+            // src_buffer_size
+            //
+            // 是buffer容量，
+            //
+            // nFrameLen
+            //
+            // 才是这一帧真正有效数据长度。
+            // =================================================
+
+      raw_file.write( reinterpret_cast<const char *>(pData),static_cast<std::streamsize>(stImageInfo.nFrameLen));
+
+      if(!raw_file.good())
+      {
+        std::cerr<<"write raw frame failed" << raw_file_path.c_str() <<std::endl;
+        raw_file.close();
+        continue;
+      }
+
+      raw_file.close();
+
+      if (frame_info_file.is_open())
+          {
+              frame_info_file << frame_count << "," << stImageInfo.nFrameNum << ","
+                  << stImageInfo.nWidth << "," << stImageInfo.nHeight << ","
+                  << stImageInfo.nFrameLen << "," << "0x" << std::hex
+                  << static_cast<unsigned long>( stImageInfo.enPixelType) << std::dec << "\n";
+
+
+              // 每一帧马上flush
+              //
+              // 即使程序异常退出，
+              // 前面metadata也基本不会丢失。
+              frame_info_file.flush();
+          }
+
+      RCLCPP_INFO_THROTTLE(
+            g_node->get_logger(), *g_node->get_clock(), 2000,
+            "RAW saved, frame=%d, sdk_frame=%u, bytes=%u",
+            frame_count, stImageInfo.nFrameNum, stImageInfo.nFrameLen);
+      continue;
     }
+      
+    rclcpp::Time rcv_time = g_node->now();
+
+
+    if (trigger_enable && IsValidTimeStampPtr() && pointt->low != 0) 
+    {
+      //使用雷达保存在本地的共享时间
+      rcv_time = rclcpp::Time(pointt->low, RCL_ROS_TIME);
+    } else 
+    {
+      //赋予当前的ros2时间
+      rcv_time = g_node->now();
+
+      RCLCPP_INFO_THROTTLE( g_node->get_logger(), *g_node->get_clock(),
+          2000, "use ros time"); 
+    }
+    
 
     //当前这一帧实际需要的字节数
     const unsigned int dst_buffer_size =
         stImageInfo.nWidth * stImageInfo.nHeight * 3;
 
     //如果当前帧的图像大小处理大于分配的缓存，则报错无存储缓存空间
-    if (dst_buffer_size > rgb_buffer_size) {
-      RCLCPP_ERROR_THROTTLE(
-          g_node->get_logger(),
-          *g_node->get_clock(),
-          2000,
+    if (dst_buffer_size > rgb_buffer_size) 
+    {
+      RCLCPP_ERROR_THROTTLE( g_node->get_logger(), *g_node->get_clock(), 2000,
           "RGB buffer too small, need = %u, have = %u",
-          dst_buffer_size,
-          rgb_buffer_size);
+          dst_buffer_size, rgb_buffer_size);
       continue;
     }
 
+    MV_CC_PIXEL_CONVERT_PARAM stConvertParam;
+
     //重置转换参数，这一段是为了像素格式的转换函数准备参数
-    memset(&stConvertParam, 0, sizeof(MV_CC_PIXEL_CONVERT_PARAM));
+    memset( 
+          &stConvertParam, 0, sizeof(MV_CC_PIXEL_CONVERT_PARAM)
+          );
 
     //告诉图像当前的原始参数
     stConvertParam.nWidth = stImageInfo.nWidth;
     stConvertParam.nHeight = stImageInfo.nHeight;
+
     //原始数据的缓存地址，放在哪里，即从 pData 指向的内存中读取原始图像。
     stConvertParam.pSrcData = pData;
+
     //原始数据的字节大小，即缓存中这一帧的有效原始数据长度
     stConvertParam.nSrcDataLen = stImageInfo.nFrameLen;
+
     //告诉SDK原始图像是什么格式
     stConvertParam.enSrcPixelType = stImageInfo.enPixelType;
+
     //告诉sdk我要转换成什么格式
     stConvertParam.enDstPixelType = PixelType_Gvsp_RGB8_Packed;
+
     //转换后的图像数据放哪里
     stConvertParam.pDstBuffer = pDataForRGB;
+    
     //告诉sdk目标缓冲区的大小
     stConvertParam.nDstBufferSize = dst_buffer_size;
 
     //执行图像的转换
     nRet = MV_CC_ConvertPixelType(pUser, &stConvertParam);
 
-    if (MV_OK != nRet) {
+    if (MV_OK != nRet)
+     {
       RCLCPP_ERROR_THROTTLE(
-          g_node->get_logger(),
-          *g_node->get_clock(),
+          g_node->get_logger(), *g_node->get_clock(),
           2000,
           "MV_CC_ConvertPixelType failed, nRet = 0x%x, src_pixel_type = 0x%lx",
-          nRet,
-          static_cast<unsigned long>(stImageInfo.enPixelType));
-	  continue;
-    }
+          nRet, static_cast<unsigned long>(stImageInfo.enPixelType));
+	    continue;
+     }
 
 
 
@@ -603,67 +742,15 @@ static void *WorkThread(void *pUser)
                      pDataForRGB);       //图像数据作所在的内存地址
 
 
-    if(download_img)
-    {
-      std::ostringstream file_name_stream;
-
-      //图片文件名，总帧数+当前帧
-      file_name_stream
-            <<"frame" << std::setw(8)<< std::setfill('0') << frame_count
-            << std::setw(10)<<std::setfill('0')<<stImageInfo.nFrameNum <<"."<< image_save_format;
-    
-      const std::string image_file_name = file_name_stream.str();
-
-      const std::string image_path = (std::filesystem::path(image_save_dir_)/image_file_name).string();
-
-      cv::Mat save_image;
-
-      cv::Mat save_iamge;
-      cv::cvtColor(srcImage,save_image, cv::COLOR_RGB2BGR);
-
-      bool save_ok = false;
-
-      if(image_save_format == "png")
-      {
-        std::vector<int> save_Params = 
-                        {cv::IMWRITE_PNG_COMPRESSION,image_png_compression};
-        save_ok = cv::imwrite(image_path,save_image,save_Params);
-      }else if (image_save_format == "jpg" || image_save_format == "jpeg")
-      {
-        std::vector<int> save_Params = { cv::IMWRITE_JPEG_QUALITY, image_jpeg_quality};
-        save_ok = cv::imwrite( image_path, save_image, save_Params);
-      }else
-      {
-        std::cout<< "unsupported ImageSaveFormat :" << image_save_format.c_str()<<std::endl;
-        continue;
-      }
-
-
-      if(!save_ok)
-      {
-        std::cout<< "save image failed : " << image_path.c_str() << std::endl;
-      }else
-      {
-        std::cout<<"save image success, frame =" << frame_count << "sdk_frame :" 
-                  << stImageInfo.nFrameNum << "path = " << image_path.c_str() << std::endl;
-      }
-      continue;
-
-    }
-
-    
-    //声明一个图像数据
     cv::Mat publishImage;
 
 
     if (image_scale > 0.0 && std::abs(image_scale - 1.0) > 1e-6) {
-      cv::resize(srcImage,
-                 publishImage,
+      cv::resize(
+                 srcImage, publishImage,
                  cv::Size(static_cast<int>(srcImage.cols * image_scale),
                           static_cast<int>(srcImage.rows * image_scale)),
-                 0,
-                 0,
-                 cv::INTER_LINEAR);
+                 0, 0, cv::INTER_LINEAR);
     } else {
       publishImage = srcImage;
     }
@@ -673,7 +760,10 @@ static void *WorkThread(void *pUser)
     header.frame_id = "camera_frame";
 
     auto msg = cv_bridge::CvImage(header, "rgb8", publishImage).toImageMsg();
+
     pub.publish(msg);
+
+
 
     RCLCPP_INFO_THROTTLE(
         g_node->get_logger(),
@@ -684,10 +774,42 @@ static void *WorkThread(void *pUser)
         msg->height);
   }
 
-  //释放图像·缓存
-  free(pData);
-  free(pDataForRGB);
+      // ========================================================
+    // 释放RAW buffer
+    // ========================================================
+  if(frame_info_file.is_open())
+    {
+      frame_info_file.flush();
 
+      frame_info_file.close();
+    }
+
+
+  if (pData != nullptr)
+  {
+      free(
+          pData);
+
+
+      pData =
+          nullptr;
+  }
+
+
+    // ========================================================
+    // 释放RGB buffer
+    // ========================================================
+
+  if (pDataForRGB != nullptr)
+  {
+      free(
+          pDataForRGB);
+
+
+      pDataForRGB =
+          nullptr;
+  }
+  
   RCLCPP_INFO(g_node->get_logger(), "WorkThread exited.");
   return nullptr;
 }
@@ -700,7 +822,8 @@ int main(int argc, char **argv) {
   g_node = rclcpp::Node::make_shared("mvs_trigger");
 
   // ros::init(argc, argv, "mvs_trigger");
-
+ 
+  int nRet = MV_OK; 
   //创建tcpdummp管理对象
   TcpdumpCapture tcpdump;
   //参数文件
@@ -714,23 +837,18 @@ int main(int argc, char **argv) {
   {
     Params_file = std::string(CMAKE_CURRENT_SOURCE_DIR) + "/config/Params.yaml";
   }
-
-
-  // ros::NodeHandle nh;
-  // image_transport::ImageTransport it(nh);
-  int nRet = MV_OK;
-
-  void *handle = NULL;
-
-  rclcpp::Rate loop_rate(10);
+    
 
   //打开参数文件
   cv::FileStorage Params(Params_file, cv::FileStorage::READ);
 
   if (!Params.isOpened()) {
     string msg = "Failed to open settings file at:" + Params_file;
+
     RCLCPP_ERROR_STREAM(g_node->get_logger(), msg.c_str());
+
     rclcpp::shutdown();
+
     exit(-1);
   }
 
@@ -750,7 +868,7 @@ int main(int argc, char **argv) {
 
   int download_img_value = 0;
 
-  if(!Params["diwnload_img"].empty())
+  if(!Params["download_img"].empty())
     {
       Params["download_img"] >> download_img_value;
     }
@@ -759,7 +877,7 @@ int main(int argc, char **argv) {
 
   if(download_img)
     {
-      if(!Params["ImageSaveDir"].empty())
+      if(!Params["CameraRawSavePath"].empty())
         {
           Params["ImageSaveDir"] >> image_save_dir_;
         }
@@ -771,32 +889,7 @@ int main(int argc, char **argv) {
           return -1;
         }
 
-      if(!Params["ImageSaveFormat"].empty())
-        {
-          Params["ImageSaveFormat"] >> image_save_format;
-        }
-
-      if(image_save_format.empty())
-        {
-          image_save_format = "png";
-        
-
-      if(!Params["ImagePngCompression"].empty())
-        {
-          Params["ImagePngCompression"] >> image_png_compression;
-        }
-
-        //使用clamp函数将值限制在0-9
-      image_png_compression = std::clamp(image_png_compression,0,9);
-
-      if(!Params["ImageJpegQuality"].empty())
-        {
-          Params["ImageJpegQuality"] >> image_jpeg_quality;
-        }
-
-      image_jpeg_quality = std::clamp(image_jpeg_quality,0,100);
-
-      if(!PrepareImageSaveDirectory())
+      if(!PrepareCameraRawSaveDirectory())
         {
           rclcpp::shutdown();
           return -1;
@@ -819,7 +912,7 @@ int main(int argc, char **argv) {
       }
 
 
-    }
+    
     
     // ========================================================
     // timeshare
@@ -852,11 +945,9 @@ int main(int argc, char **argv) {
             pointt = InvalidTimeStampPtr();
           }else
           {
-            std::string path_for_time_stamp = "/home/" + std::string(user_name) + "timeshare";
-
-            const char *shared_file_name = path_for_time_stamp.c_str();
+            std::string path_for_time_stamp = "/home/" + std::string(user_name) + "/timeshare";
             
-            int fd = open( shared_file_name, O_RDWR);
+            int fd = open( path_for_time_stamp.c_str(), O_RDWR);
 
             if (fd < 0)
               {
@@ -1010,6 +1101,7 @@ int main(int argc, char **argv) {
     // 创建Camera Handle
     // ========================================================
 
+    void *handle = nullptr;
     nRet =
         MV_CC_CreateHandle( &handle, stDeviceList.pDeviceInfo[ nIndex]);
 
@@ -1200,6 +1292,8 @@ int main(int argc, char **argv) {
         // ========================================================
     // 主线程循环
     // ========================================================
+
+    rclcpp::Rate loop_rate (10);
 
     while ( !exit_flag && rclcpp::ok())
     {
