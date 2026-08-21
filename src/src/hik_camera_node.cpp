@@ -338,8 +338,7 @@ static bool ConfigureCameraFormat(
     int &pixel_format_index,
     int trigger_enable)
 {
-    int ret =
-        MV_OK;
+    int ret = MV_OK;
 
     if (trigger_enable)
     {
@@ -674,6 +673,9 @@ int main(
 {
     SetupSignalHandler();
 
+
+    int ret = MV_OK;
+    
     std::string params_file;
 
 
@@ -924,42 +926,78 @@ int main(
         sizeof(device_list));
 
 
-    int ret =
-        MV_CC_EnumDevices(
-            MV_GIGE_DEVICE
-            |
+    ret = MV_CC_EnumDevices(
             MV_USB_DEVICE,
             &device_list);
 
 
-    if (
-        ret != MV_OK
-        ||
-        device_list.nDeviceNum == 0)
+    if (ret != MV_OK)
     {
         std::cerr
-            << "No camera found or EnumDevices failed."
+            << "EnumDevices failed."
             << std::endl;
+
 
         return -1;
     }
 
+    std::cout
+        << "USB camera count = "
+        << device_list.nDeviceNum
+        << std::endl;
 
     // 打印所有Camera
     for (
-        unsigned int i = 0;
-        i < device_list.nDeviceNum;
-        ++i)
+        unsigned int i = 0; i < device_list.nDeviceNum; ++i)
     {
+        MV_CC_DEVICE_INFO *device =
+            device_list.pDeviceInfo[i];
+
+
+        if (device == nullptr)
+        {
+            continue;
+        }      
+        
         std::cout
-            << "\n[Camera "
-            << i
-            << "]"
-            << std::endl;
+                << "\n[Camera "
+                << i
+                << "]"
+                << std::endl;
 
 
-        PrintDeviceInfo(
-            device_list.pDeviceInfo[i]);
+        if (
+            device->nTLayerType
+            ==
+            MV_USB_DEVICE)
+        {
+            std::cout
+                << "Model        : "
+                << device
+                    ->SpecialInfo
+                    .stUsb3VInfo
+                    .chModelName
+                << std::endl;
+
+
+            std::cout
+                << "SerialNumber : "
+                << device
+                    ->SpecialInfo
+                    .stUsb3VInfo
+                    .chSerialNumber
+                << std::endl;
+
+
+            std::cout
+                << "UserName     : "
+                << device
+                    ->SpecialInfo
+                    .stUsb3VInfo
+                    .chUserDefinedName
+                << std::endl;
+        }
+        
     }
 
 
@@ -982,22 +1020,16 @@ int main(
             i < device_list.nDeviceNum;
             ++i)
         {
-            if (
-                GetSerialNumber(
-                    device_list.pDeviceInfo[i])
-                ==
-                serial_number)
-            {
-                camera_index =
-                    i;
+
+            std::cout
+                << "\n[Camera "
+                << i
+                << "]"
+                << std::endl;
 
 
-                found =
-                    true;
-
-
-                break;
-            }
+            PrintDeviceInfo(
+                device_list.pDeviceInfo[i]);
         }
 
 
