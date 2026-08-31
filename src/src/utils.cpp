@@ -623,8 +623,8 @@ bool RawImageIO::emitFrameForLidarIndex(uint64_t lidar_frame_index,
 // ============================================================================
 
 PcapIO::PcapIO(const std::string &filename,
-               const std::string &raw_image_csv,
-               const std::string &raw_image_file)
+               const std::string &imu_port,
+               const std::string &lidar_port)
     : DataIO(resolveDataPath(filename)) {
 
     //初始化之后要输出的点云消息结构。
@@ -633,32 +633,7 @@ PcapIO::PcapIO(const std::string &filename,
     //提前预留内存
     frame_points_.reserve(ONE_FRAME_POINT_NUM);
 
-    if (raw_image_csv.empty() && raw_image_file.empty()) {
-        frame_mode_ = PcapFrameMode::LIDAR_ONLY;
-        std::cout << "PcapIO 模式: LIDAR_ONLY" << std::endl;
-        return;
-    }
 
-    if (raw_image_csv.empty() != raw_image_file.empty()) {
-        std::cerr << "图像同步模式需要同时提供 frames.csv 和连续 .raw 文件，"
-                  << "当前参数不完整，将退回 LIDAR_ONLY" << std::endl;
-        frame_mode_ = PcapFrameMode::LIDAR_ONLY;
-        return;
-    }
-
-    //就是动态创建一个 RawImageIO 对象。
-    raw_image_io_ = std::make_unique<RawImageIO>(raw_image_csv,
-                                                  raw_image_file);
-    if (!raw_image_io_->valid()) {
-        std::cerr << "图像数据初始化失败，将退回 LIDAR_ONLY" << std::endl;
-        raw_image_io_.reset();
-        frame_mode_ = PcapFrameMode::LIDAR_ONLY;
-        return;
-    }
-
-    frame_mode_ = PcapFrameMode::IMAGE_SYNC;
-    std::cout << "PcapIO 模式: IMAGE_SYNC" << std::endl;
-}
 
 PcapIO &PcapIO::setCameraReceiveDelayNs(int64_t delay_ns) {
     camera_receive_delay_ns_ = delay_ns;
@@ -687,29 +662,6 @@ void PcapIO::initializePointCloudMessage() {
 }
 
 
-////把当前已经缓存好的 frame_points_ 这一整帧点云，正式封装进 sensor_msgs::msg::PointCloud2，并给这帧点云设置统一的 10Hz 帧时间戳。
-void PcapIO::finalizePointCloudMessage(uint64_t frame_stamp_ns) {
-    if (frame_points_.empty()) return;
-
-    // 关键：PointCloud2 header 使用固定的 10Hz 帧起点，
-    // 而不是“这一帧实际收到的第一颗点”的时间。设置 ROS2 header 时间
-    lidar_msg_->header.stamp =
-    rclcpp::Time(static_cast<int64_t>(frame_stamp_ns));
-
-    //frame_points_ 保存当前这一帧所有点
-    lidar_msg_->width = static_cast<uint32_t>(frame_points_.size());
-
-    //点云一整行占多少字节
-    lidar_msg_->row_step = lidar_msg_->point_step * lidar_msg_->width;
-
-    //分配足够的空间
-    lidar_msg_->data.resize(lidar_msg_->row_step);
-
-    //直接按照字节把一块内存复制到另一块内存
-    std::memcpy(lidar_msg_->data.data(),
-                frame_points_.data(),
-                lidar_msg_->data.size());
-}
 
 
 //把 PcapIO 在一次 PCAP 遍历过程中产生的“运行时状态”清空，准备重新从头处理 PCAP；但在 IMAGE_SYNC 模式下，会特意保留第一遍搜索得到的同步 anchor
@@ -1051,70 +1003,17 @@ PacketType PcapIO::parsePacket(const pcap_pkthdr *header,
                : PacketType::LIDAR;
 }
 
-void PcapIO::publishCompletedFrame() {
-    if (!completed_frame_pending_) return;
 
-    if (point_cloud_handle_) {
-        point_cloud_handle_(lidar_msg_);
-    }
-
-    if (frame_mode_ == PcapFrameMode::IMAGE_SYNC && raw_image_io_) {
-        raw_image_io_->emitFrameForLidarIndex(
-            completed_frame_index_,
-            completed_frame_stamp_ns_);
-    }
-
-    completed_frame_pending_ = false;
-}
-
-void PcapIO::flushLastFrame() {
-    if (frame_points_.empty() ||
-        current_frame_index_ == INVALID_FRAME_INDEX) {
-        return;
-    }
-
-    const uint64_t stamp_ns =
-        frame_anchor_ns_ + current_frame_index_ * FRAME_PERIOD_NS;
-
-    finalizePointCloudMessage(stamp_ns);
-
-    if (point_cloud_handle_) {
-        point_cloud_handle_(lidar_msg_);
-    }
-
-    if (frame_mode_ == PcapFrameMode::IMAGE_SYNC && raw_image_io_) {
-        raw_image_io_->emitFrameForLidarIndex(
-            current_frame_index_, stamp_ns);
-    }
-
-    frame_points_.clear();
-}
 
 void PcapIO::go() {
-    std::cout << "开始读取 pcap 文件: " << data_file_path_ << std::endl;
+    std::cout << "start : " << data_file_path_ << std::endl;
 
-    // ------------------------------------------------------------------------
-    // IMAGE_SYNC 第一遍：只寻找 Camera host_receive <-> PCAP Epoch 的 anchor。
-    // ------------------------------------------------------------------------
-    if (frame_mode_ == PcapFrameMode::IMAGE_SYNC) {
-        if (!findImageSyncAnchor()) {
-            std::cerr << "IMAGE_SYNC anchor 查找失败，停止解析。"
-                      << std::endl;
-            return;
-        }
-    }
 
     // 正式解析前重置运行状态。
     resetRuntimeState();
 
-    // resetRuntimeState() 在 IMAGE_SYNC 不会清除刚找到的 anchor。
-    if (frame_mode_ == PcapFrameMode::IMAGE_SYNC &&
-        !frame_anchor_ready_) {
-        std::cerr << "内部错误: IMAGE_SYNC anchor 未准备好" << std::endl;
-        return;
-    }
-
     char error_buffer[PCAP_ERRBUF_SIZE] = {};
+
     pcap_t *handle = openPcapNano(data_file_path_, error_buffer);
     if (handle == nullptr) {
         std::cerr << "无法打开 pcap 文件: " << data_file_path_
@@ -1136,20 +1035,10 @@ void PcapIO::go() {
 
         if (result == PacketType::IMU && imu_msg_ && imu_handle_) {
             // 同步模式下，不把 anchor 之前的 IMU 喂给下游。
-            if (frame_mode_ == PcapFrameMode::LIDAR_ONLY ||
-                !frame_anchor_ready_ ||
-                last_packet_timestamp_ns_ >= frame_anchor_ns_) {
-                imu_handle_(imu_msg_);
+                   ] imu_handle_(imu_msg_);
             }
         }
-
-        if (result == PacketType::LIDARFULL) {
-            publishCompletedFrame();
-        }
     }
-
-    flushLastFrame();
-
     pcap_close(handle);
 
     std::cout << "pcap 文件读取完成" << std::endl;
@@ -1158,20 +1047,3 @@ void PcapIO::go() {
     }
 }
 
- PcapIO::addPointCloud2Handle(const std::string &,
-                                     PointCloud2Handle f) {
-    point_cloud_handle_ = std::move(f);
-    return *this;
-}
-
- PcapIO::addIMUHandle(const std::string &, ImuHandle f) {
-    imu_handle_ = std::move(f);
-    return *this;
-}
-
- PcapIO::addImageHandle(const std::string &, ImageHandle f) {
-    if (raw_image_io_) {
-        raw_image_io_->addImageHandle(std::move(f));
-    }
-    return *this;
-}
