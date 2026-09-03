@@ -1,56 +1,6 @@
 %YAML:1.0
+---
+pcap_path: "/home/leoz/mvs_ros2_driver/data/lidar/mid360.pcap"
+img_info_path: "/home/leoz/mvs_ros2_driver/data/camera/frame_info.csv"
+sync_csv_path: "/home/leoz/mvs_ros2_driver/data/camera/sync_info.csv"
 
-#--------------------------------------------------------------------------------------------
-# Camera Parameters. Adjust them!
-#--------------------------------------------------------------------------------------------
-SerialNumber: "DA6579626" # Not needed for single camera. Specify serial number for multiple cameras. 
-TopicName: "/image_raw" # Topic name for the camera image.
-
-TriggerEnable: 0 # 0 stands for Off, 1 stands for On
-
-
-ExposureAutoMode: 0 # 0 stands for Off, 1 stands for Once, 2 stands for Continues
-ExposureTime: 25000 # us
-
-# ExposureAutoMode: 2
-# AutoExposureTimeLower: 100
-# AutoExposureTimeUpper: 20000
-
-image_scale: 1 # 1 0.5
-GainAuto: 0 # Gain Auto, 0 stands for Off, 1 stands for Once, 2 stands for Continues
-Gain: 4 # min: 0   max: 17.0166
-Gamma: 1.0  # min: 0   max: 17.0166
-GammaSelector: 1 # 0 stands for user, 1 stands for sRGB
-# GammaEnable: 1
-
-PixelFormat: 4 # 0: RGB8, 1: BayerRG8, 2: BayerRG12Packed, 3: BayerGB12Packed, 4: BayerGB8
-
-
-
-# 0：原来的ROS图像发布模式
-# 1：Camera + LiDAR本地采集模式
-download_img: 1
-
-
-# ============================================================
-# Camera本地保存
-# ============================================================
-
-# Camera图片保存目录
-CameraRawSavePath: "/home/cat/data/camera"
-
-# ============================================================
-# tcpdump
-# ============================================================
-
-# MID360所在网口
-TcpdumpInterface: "enp1s0"
-
-# PCAP保存目录
-TcpdumpPcapPath: "/home/cat/data/lidar"
-
-# PCAP文件名
-TcpdumpPcapName: "mid360.pcap"
-
-# tcpdump过滤条件
-TcpdumpFilter: "udp"

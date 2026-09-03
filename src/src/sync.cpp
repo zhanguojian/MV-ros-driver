@@ -1,15 +1,28 @@
-#include "io_utils.h"
-#include "opencv2/opencv.hpp
+#include "sync_io.h"
+#include "opencv2/opencv.hpp"
+#include <iostream>
 
-#include <filesystem>
-#include <fstream>
-#include <chrono>
 
-int mian(int argc, char** argv)
+int main(int argc, char** argv)
 {
+    static std::ofstream log_file("sync.log",
+                            std::ios::out | std::ios::app);
+
+    if (!log_file.is_open())
+    {
+        std::cerr
+            << "无法打开日志文件"
+            << std::endl;
+
+        return 1;
+    }
+
+    std::cout.rdbuf(log_file.rdbuf());
+    std::cerr.rdbuf(log_file.rdbuf());
+
     std::string params_file;
-    params_file = std::string(CMAKE_CURRENT_SOURCE_SIR) 
-                        + "/comfig/params_2.yaml";
+    params_file = std::string(CMAKE_CURRENT_SOURCE_DIR) 
+                        + "/config/params.yaml";
     
     cv::FileStorage params( params_file, cv::FileStorage::READ);
 
@@ -18,18 +31,24 @@ int mian(int argc, char** argv)
         std::cerr<<"open params failed:"<< params_file << std::endl;
     }
 
-    PcapIO Pacpio;
+    const std::string pcap_path = params["pcap_path"];
 
-    static uint64_t anchor_timestamp= = Pcapio.firstHostTimens();
+    const std::string input_csv = params["img_info_path"];
 
-    int start_compose = Pcapio.findAnchorUdp(anchor_timestamp);
-
-    Pcapio.go();
+    const std::string output_csv = params["sync_csv_path"];
 
 
+    PcapImageTimeSync sync(
+        pcap_path,
+        input_csv,
+        output_csv);
+        
+    if (!sync.run())
+    {
+        std::cerr << "同步失败" << std::endl;
+        return 1;
+    }
 
-
-    
-
-
+    std::cout << "同步完成" << std::endl;
+    return 0;
 }
