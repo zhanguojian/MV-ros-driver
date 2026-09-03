@@ -3,4 +3,4 @@
 pcap_path: "/home/leoz/mvs_ros2_driver/data/lidar/mid360.pcap"
 img_info_path: "/home/leoz/mvs_ros2_driver/data/camera/frame_info.csv"
 sync_csv_path: "/home/leoz/mvs_ros2_driver/data/camera/sync_info.csv"
-
+camera_time_delay_ms: -52
